@@ -81,3 +81,10 @@ test('switch-over keeps each project total and only a settings admin can do it',
   no(db, 'raka', 'savePayroll', { period: '2026-07', text: TABLE }, /Mores App/); no(db, 'bima', 'switchOver', {}, /settings admin/); ok(db, 'raka', 'switchOver'); delete db.mores;
   db.requests = []; db.payruns = []; assert.deepEqual(view(db, 'raka').projects.map(p => p.money.spent), live); no(db, 'raka', 'switchOver', {}, /not connected/);
 });
+test('requests that cross the switch: old receipts stay in the old app, leave already begun can be entered', () => {
+  const db = Demo.front('2026-12-23'); db.mores = Mores.read(Demo.sheets('2026-12-23')); const J = '2027-01-05', med = d => ({ category: 'Dental', amount: 1e6, start: d, link: 'https://a.b/c' }), lv = (a, b) => ({ category: 'Annual leave', start: a, end: b });
+  ok(db, 'raka', 'saveRules', { holidays: ['2027-01-01'] }, '2026-12-28'); ok(db, 'raka', 'switchOver', {}, '2027-01-01'); delete db.mores;
+  no(db, 'laras', 'submitMedical', med('2026-12-20'), /old Mores App/, J); ok(db, 'laras', 'submitMedical', med('2027-01-04'), J); ok(db, 'laras', 'submitMedical', med('2027-12-30'), '2028-01-05');
+  no(db, 'tiara', 'submitLeave', lv('2026-12-30', '2026-12-31'), /past/, J); ok(db, 'tiara', 'submitLeave', lv('2027-01-04', '2027-01-08'), J); assert.equal(view(db, 'tiara', J).me.leave.held, 5);
+  no(db, 'yoga', 'submitLeave', lv('2027-01-11', '2027-01-12'), /past/, '2027-01-16');
+});

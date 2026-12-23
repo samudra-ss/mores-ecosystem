@@ -32,15 +32,62 @@ Installing this app does not turn the old one off. Keep the old app running unti
 
 If any of these is required by law, an auditor or a client, settle it before you turn the old app off.
 
-## Suggested order
+## The plan: switch on 1 January 2027
 
-1. **Pilot.** Install, connect, add people, set up the open projects. Three to five people try it. While connected, requests, trips, payroll, tasks, agenda and assets stay in the old app.
-2. **Choose the switch date. 1 January is the easy one.** Allowances reset that day, so there are no balances to carry over. On any other date, enter what each person has left as their own allowance in Settings, and clear it at the new year.
-3. **On that date, run `switchOver` once** in the script editor, signed in as a settings admin. It copies each project's spending total, then disconnects the old sheets without changing them. From then on every new request except payroll is filed here.
-4. **Finish what is still open in the old app.** Nothing pending is copied over. If an old submission for a project is approved after the switch, file it here too, marked as already paid in its note, so the project total stays right.
-5. **Run payroll twice for one month.** Pay from the old app, prepare the same month here, and compare every person to the rupiah. Pay from here only after they match.
-6. **Turn the old app off.** Its owner archives the deployment. Keep the old sheets, read only, for as long as your records must be kept.
+| When | What | Who |
+|---|---|---|
+| Mon 28 Dec | Install and connect ([DEPLOY.md](DEPLOY.md)). Add people, set roles and teams, set up the open projects | Settings admin |
+| Mon 28 to Wed 30 Dec | Three to five people sign in and check their projects and submissions. Requests, trips, payroll, tasks, agenda and assets stay in the old app until the switch | Pilot group |
+| By Wed 30 Dec | Settings, Rules: leave days, medical allowance, two-approver limit, 2027 holidays (below) | HR and finance admins |
+| Wed 30 Dec | Go or no-go. If someone cannot sign in, or a project total looks wrong, move the date | Whoever owns the decision |
+| Fri 1 Jan | Run `switchOver` once in the script editor, signed in as a settings admin. It copies each project's spending total and disconnects the old sheets without changing them | Settings admin |
+| Fri 1 Jan | New requests stop in the old app, except payroll | Owner of the old app |
+| Mon 4 Jan | First working day. Everyone files here | Everyone |
+| By Fri 15 Jan | People enter 2027 leave the old app already approved, and HR approves it again here. Leave that has already begun can be entered until this day | Everyone, HR |
+| End of January | Pay from the old app, prepare the same month here, compare every person to the rupiah | Payroll |
+| After they match | Pay from here. The owner archives the old app. Keep its sheets, read only, for as long as your records must be kept | Payroll, owner of the old app |
+
+## Requests that cross the date
+
+- **2026 medical receipts** are claimed in the old app, even in January. This app refuses them, because it does not know what was already used in 2026.
+- **2027 leave approved in the old app** is not copied. Each person enters it here, or their balance shows too many days.
+- **Pending requests** are finished in the old app. If a project submission is approved there after the switch, file it here too and say in the note that it was paid from the old app, so the project total stays right and nobody pays twice.
+
+If you switch on another date, also enter what each person has left as their own allowance in Settings, and clear it at the new year.
+
+## Holidays for 2027
+
+From the joint decree of three ministers (SKB 1205/2026, 3/2026 and 2/2026), compiled from ministry pages and news reports. Compare it with the decree itself before relying on it. Eid dates can still move. Weekend holidays are left out because weekends never count as leave.
+
+National holidays on weekdays, ready to paste into Settings, Rules:
+
+```
+2027-01-01
+2027-01-05
+2027-03-08
+2027-03-10
+2027-03-11
+2027-03-26
+2027-05-06
+2027-05-17
+2027-05-20
+2027-06-01
+2027-08-17
+```
+
+Joint leave (cuti bersama). Private companies decide for themselves. Add these only if the office closes and the day does not use annual leave:
+
+```
+2027-02-05
+2027-03-09
+2027-03-12
+2027-03-15
+2027-03-25
+2027-05-18
+2027-05-19
+2027-12-24
+```
 
 ## Going back
 
-Until step 6 the old app still works. Requests filed here after the switch would have to be entered there by hand, so decide early.
+Until the old app is archived, it still works. Requests filed here after the switch would have to be entered there by hand, so decide early.

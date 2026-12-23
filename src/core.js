@@ -52,6 +52,7 @@ var Core = (function () {
     medicalQuota: 5000000,
     dualApprovalFrom: 100000000,
     holidays: [],
+    startedOn: '', // the day this app took over from the Mores App
     emailNotices: false
   };
 
@@ -217,7 +218,9 @@ var Core = (function () {
       var type = pick(p.category, LEAVE_TYPES, 'leave type'), start = date(p.start, 'First day'), end = date(p.end, 'Last day');
       if (end < start) fail('The last day is before the first day.');
       if (start.slice(0, 4) !== end.slice(0, 4)) fail('This crosses into a new year. File one request per year, because allowances reset.');
-      if (type !== 'Sick leave' && start < clock.today) fail('Only sick leave can start in the past.');
+      // For two weeks after the switch, leave the old app already approved can be entered even if it has begun.
+      var began = setting(db, 'startedOn'), moving = began && clock.today <= addDays(began, 14) && start >= began;
+      if (type !== 'Sick leave' && start < clock.today && !moving) fail('Only sick leave can start in the past.');
       var days = workingDays(start, end, setting(db, 'holidays'));
       if (!days) fail('Those dates are all weekends or holidays.');
       if (db.requests.some(function (r) { return r.owner === me.id && r.type === 'leave' && (r.status === 'Pending' || r.status === 'Approved') && r.start <= end && r.end >= start; })) fail('You already have leave filed inside those dates.');
@@ -229,6 +232,8 @@ var Core = (function () {
     submitMedical: function (db, me, p, clock) {
       var when = date(p.start, 'Receipt date'), value = amount(p.amount, 'Amount');
       if (when > clock.today) fail('The receipt date is in the future.');
+      // This app does not know what was claimed in the old one, so an earlier year would look unspent.
+      if (when.slice(0, 4) < setting(db, 'startedOn').slice(0, 4)) fail('Receipts from ' + when.slice(0, 4) + ' are claimed in the old Mores App, which knows what you already used that year.');
       if (Number(when.slice(0, 4)) < Number(clock.today.slice(0, 4)) - 1) fail('That receipt is too old to claim.');
       var left = balance(db, me, 'medical', when.slice(0, 4)).left;
       if (value > left) fail('That is more than your remaining medical allowance for ' + when.slice(0, 4) + ' (Rp ' + left.toLocaleString('id-ID') + ').');
@@ -568,6 +573,7 @@ var Core = (function () {
     if (!has(me, 'settings', 'admin')) fail('Only a settings admin can do this.');
     if (!db.mores || db.mores.problem) fail('The Mores sheets are not connected, so there is nothing to carry over.');
     db.projects.forEach(function (x) { x.spentBefore = moresMoney(db, me, x).spent; touch(db, 'projects', x); });
+    putSetting(db, 'startedOn', clock.today);
     log(db, clock, me.id, 'Left the Mores App', '', db.projects.length + ' projects carried over');
   };
 
