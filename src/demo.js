@@ -6,44 +6,63 @@ var Demo = (function () {
     var thisYear = function (n) { var d = add(today, n); return d.slice(0, 4) === year ? d : n < 0 ? year + '-01-02' : year + '-12-31'; };
     var acc = function (h, f, p, r, s, y) { var o = {}; [h, f, p, r, s, y || 'u'].forEach(function (x, i) { o[Core.MODULES[i] || 'payroll'] = { u: 'user', a: 'approval', x: 'admin' }[x]; }); return o; };
     var U = [
-      ['raka', 'Raka Pradana', 'Operations director', 'hq', 'xxxxxa', '2019-03-04'],
-      ['sekar', 'Sekar Ayuningtyas', 'Head of people', 'hq', 'auuaux', '2020-01-13'],
-      ['bima', 'Bima Wicaksono', 'Finance manager', 'hq', 'uxuau', '2020-08-03'],
-      ['laras', 'Laras Puspita', 'Senior consultant', 'consultant', 'uuuuu', '2021-02-15'],
-      ['galih', 'Galih Nugroho', 'Consulting lead', 'consultant', 'uaaau', '2020-06-01'],
-      ['tiara', 'Tiara Maheswari', 'Consultant', 'consultant', 'uuuuu', '2023-09-11'],
-      ['yoga', 'Yoga Saputra', 'Research lead', 'research', 'uuuuu', '2021-05-10'],
-      ['nadine', 'Nadine Kusuma', 'Data analyst', 'research', 'uuuuu', '2022-11-07'],
-      ['fajar', 'Fajar Hidayat', 'Field researcher', 'research', 'uuuuu', '2024-04-01'],
-      ['citra', 'Citra Lestari', 'Creative lead', 'creative', 'uuuuu', '2021-10-18'],
-      ['arga', 'Arga Mahendra', 'Motion designer', 'creative', 'uuuuu', '2023-03-06'],
-      ['wulan', 'Wulan Safitri', 'AR lead', 'ar', 'uuuuu', '2022-01-10'],
-      ['reza', 'Reza Kurniawan', 'AR specialist', 'ar', 'uuuuu', '2024-08-05'],
-      ['intan', 'Intan Permata', 'Copywriter', 'creative', 'uuuuu', '2025-02-03']
+      ['raka', 'Raka Pradana', 'President director', 'hq', 'uuuaua', '2019-03-04', 'BOD'],
+      ['galih', 'Galih Nugroho', 'Director', 'hq', 'uuuuuu', '2020-06-01', 'BOD'],
+      ['dimas', 'Dimas Prakoso', 'Operations manager', 'hq', 'uuuxxu', '2020-02-17', 'Manager'],
+      ['sekar', 'Sekar Ayuningtyas', 'HR manager', 'hq', 'xuuaux', '2020-01-13', 'Manager'],
+      ['bima', 'Bima Wicaksono', 'Finance manager', 'hq', 'uxuuuu', '2020-08-03', 'Manager'],
+      ['andi', 'Andi Firmansyah', 'Finance supervisor', 'hq', 'uuuuuu', '2022-03-21', 'Specialist / SPV'],
+      ['putri', 'Putri Anjani', 'Office officer', 'hq', 'uuuuuu', '2024-01-08', 'Officer'],
+      ['ratna', 'Ratna Dewanti', 'Principal consultant', 'consultant', 'uuaauu', '2020-09-14', 'G1'],
+      ['laras', 'Laras Puspita', 'Senior consultant', 'consultant', 'uuuuuu', '2021-02-15', 'G2'],
+      ['tiara', 'Tiara Maheswari', 'Consultant', 'consultant', 'uuuuuu', '2023-09-11', 'G3'],
+      ['wulan', 'Wulan Safitri', 'Senior account executive', 'ae', 'uuuuuu', '2022-01-10', 'Senior AE'],
+      ['reza', 'Reza Kurniawan', 'Junior account executive', 'ae', 'uuuuuu', '2024-08-05', 'Junior AE'],
+      ['yoga', 'Yoga Saputra', 'Program director', 'research', 'uuuuuu', '2021-05-10', 'Program Director'],
+      ['nadine', 'Nadine Kusuma', 'Data analyst', 'research', 'uuuuuu', '2022-11-07', 'Research Officer'],
+      ['fajar', 'Fajar Hidayat', 'Field researcher', 'research', 'uuuuuu', '2024-04-01', 'Research Officer'],
+      ['citra', 'Citra Lestari', 'Head of creative', 'creative', 'uuuuuu', '2021-10-18', 'Head of Creative'],
+      ['arga', 'Arga Mahendra', 'Motion designer', 'creative', 'uuuuuu', '2023-03-06', 'Creative Specialist'],
+      ['intan', 'Intan Permata', 'Copywriter', 'creative', 'uuuuuu', '2025-02-03', 'Junior Creative']
     ];
     var id = function (k) { return k ? k + '@demo.example' : ''; };
-    var db = { users: U.map(function (u) { return { id: id(u[0]), name: u[1], title: u[2], team: u[3], joined: u[5], active: true, leaveQuota: '', medicalQuota: '', access: acc.apply(null, u[4].split('')), prefs: {} }; }), requests: [], projects: [], invoices: [], payruns: [], payslips: [], assets: [], tasks: [], meetings: [], settings: [], audit: [], dirty: [] };
+    var db = { users: U.map(function (u) { return { id: id(u[0]), name: u[1], title: u[2], team: u[3], joined: u[5], active: true, leaveQuota: '', medicalQuota: '', access: acc.apply(null, u[4].split('')), prefs: {}, level: u[6] === 'BOD' ? '' : u[6], bod: u[6] === 'BOD' }; }), requests: [], projects: [], invoices: [], payruns: [], payslips: [], assets: [], tasks: [], meetings: [], settings: [], audit: [], dirty: [] };
+    var heads = { consultant: 'ratna', research: 'yoga', creative: 'citra', ae: 'wulan', hq: 'dimas' };
+    db.settings.push({ id: 'teams', value: Core.DEFAULTS.teams.map(function (t) { return { id: t.id, name: t.name, levels: t.levels.slice(), adds: t.adds.slice(), lead: id(heads[t.id]) }; }) });
+    /** An invented signature: the same squiggle for the same person every time. */
+    function scribble(who) {
+      var h = 7, x = 28, out = '', i; for (i = 0; i < who.length; i++) h = (h * 31 + who.charCodeAt(i)) % 99991;
+      for (i = 0; i < 34; i++) { h = (h * 137 + 41) % 99991; x += 3 + h % 7; out += (i ? 'L' : 'M') + x + ' ' + Math.round(46 + Math.sin(i * (1 + h % 3 / 9)) * (12 + h % 17)); }
+      return out + 'M' + 34 + ' 70L' + (x - 30) + ' 64L' + x + ' 68';
+    }
 
+    var D = Core.BUDGET_TYPES[0], N = Core.BUDGET_TYPES[1], M = Core.BUDGET_TYPES[2], O = Core.BUDGET_TYPES[3];
     var P = [
-      ['Regional perception survey', 'Nusantara Institute', 'Active', 'laras', ['yoga', 'nadine', 'fajar', 'citra'], -70, 45, 850e6, 62, [['People', 'Survey team, 3 months', 240e6], ['Fieldwork', 'Enumerators in 12 cities', 180e6], ['Travel', 'Flights and lodging', 65e6], ['Tools and data', 'Panel and dashboards', 45e6]]],
-      ['Brand reputation audit', 'Bahari Logistics', 'Active', 'galih', ['tiara', 'nadine', 'wulan'], -40, 60, 420e6, 35, [['People', 'Consulting days', 150e6], ['Tools and data', 'Media monitoring', 60e6]]],
-      ['Museum AR experience', 'Kota Tua Heritage', 'Active', 'tiara', ['wulan', 'reza', 'arga', 'laras'], -25, 95, 610e6, 18, []],
-      ['Public health campaign', 'Sehat Bersama', 'On hold', 'laras', ['citra', 'intan', 'fajar'], -120, 20, 380e6, 48, [['Production', 'Video and print', 120e6], ['People', 'Creative team', 95e6]]],
-      ['Annual insight report', 'Mores internal', 'Planning', 'galih', ['yoga', 'intan'], 10, 100, 0, 0, []]
+      ['Regional perception survey', 'Nusantara Institute', 'Active', 'laras', ['yoga', 'nadine', 'fajar', 'citra'], -70, 45, 850e6, 62, [[D, 'Survey team, 3 months', 240e6], [N, 'Flights and lodging', 65e6], [M, 'Enumerators in 12 cities', 180e6], [M, 'Panel and dashboards', 45e6]], 'project', 'consultant'],
+      ['Brand reputation audit', 'Bahari Logistics', 'Active', 'tiara', ['nadine', 'wulan'], -40, 60, 420e6, 35, [[D, 'Consulting days', 150e6], [M, 'Media monitoring', 60e6]], 'project', 'consultant'],
+      ['Museum AR experience', 'Kota Tua Heritage', 'Active', 'ratna', ['wulan', 'reza', 'arga', 'laras'], -25, 95, 610e6, 18, [], 'project', 'creative'],
+      ['Public health campaign', 'Sehat Bersama', 'On hold', 'laras', ['citra', 'intan', 'fajar'], -120, 20, 380e6, 48, [[D, 'Creative team', 95e6], [M, 'Video and print', 120e6]], 'project', 'creative'],
+      ['Annual insight report', 'Internal', 'Active', 'yoga', ['nadine', 'intan'], -30, 100, 0, 25, [[D, 'Writers and editor', 48e6], [N, 'Data licences', 32e6], [O, 'Launch event', 20e6]], 'initiative', 'research', 'One public report a year that shows what Mores knows.'],
+      ['Open media index', 'Internal', 'Active', 'yoga', ['fajar'], -50, 70, 0, 55, [[D, 'Coding team', 36e6], [N, 'Server and storage', 24e6]], 'initiative', 'research', 'A monthly index of media tone that clients can quote.'],
+      ['Motion style library', 'Internal', 'Active', 'citra', ['arga', 'intan'], -35, 40, 0, 70, [[D, 'Design hours', 30e6], [M, 'Sound and typefaces', 15e6]], 'initiative', 'creative', 'Reusable motion pieces, so client videos start faster.'],
+      ['Office running costs', 'Internal', 'Active', 'dimas', ['putri', 'andi'], -90, 90, 0, 40, [[N, 'Internet and software', 54e6], [O, 'Office supplies', 26e6], [O, 'Building fees', 40e6]], 'office', 'hq'],
+      ['Harbour visitor study', 'Teluk Biru Port', 'Proposed', 'wulan', ['reza', 'nadine'], 12, 120, 240e6, 0, [], 'project', 'ae']
     ];
-    P.forEach(function (p, i) { db.projects.push({ id: 'PRJ' + year.slice(2) + '-00' + (i + 1), name: p[0], client: p[1], status: p[2], lead: id(p[3]), members: p[4].map(id), start: add(today, p[5]), end: add(today, p[6]), value: p[7], progress: p[8], budget: p[9].map(function (l) { return { category: l[0], item: l[1], amount: l[2] }; }), createdAt: stamp(p[5] < 0 ? p[5] : -5), spentBefore: 0 }); });
+    var num = {};
+    P.forEach(function (p) { var pre = { project: 'PRJ', initiative: 'INI', office: 'OFC' }[p[10]] + year.slice(2) + '-'; num[pre] = (num[pre] || 0) + 1; db.projects.push({ id: pre + ('00' + num[pre]).slice(-3), name: p[0], client: p[1], status: p[2], lead: id(p[3]), members: p[4].map(id), start: add(today, p[5]), end: add(today, p[6]), value: p[7], progress: p[8], budget: p[9].map(function (l) { return { category: l[0], item: l[1], amount: l[2], detail: '' }; }), createdAt: stamp(p[5] < 0 ? p[5] : -5), spentBefore: 0, kind: p[10], division: p[11], goal: p[12] || '' }); });
     [[0, 'Term 1: kickoff', 255e6, -60, 'Paid'], [0, 'Term 2: fieldwork complete', 340e6, 6, 'Invoiced'], [0, 'Term 3: final report', 255e6, 45, 'Planned'], [1, 'Term 1: kickoff', 126e6, -30, 'Paid'], [1, 'Term 2: midpoint', 168e6, 14, 'Planned'], [2, 'Down payment', 183e6, -4, 'Invoiced']]
       .forEach(function (v, i) { db.invoices.push({ id: 'INV' + year.slice(2) + '-00' + (i + 1), projectId: db.projects[v[0]].id, label: v[1], amount: v[2], due: add(today, v[3]), status: v[4] }); });
 
     var n = {};
+    // status: Pending, a number of signatures already given, Rejected, Approved or Paid. Signers follow the real approval rules.
     function req(type, who, title, cat, value, start, end, pid, status, age, note, lines) {
-      var steps = type === 'leave' ? ['hr'] : type === 'medical' || type === 'trip' ? ['hr', 'finance'] : type === 'budget' ? ['project', 'finance'] : value >= 1e8 ? ['finance', 'finance'] : ['finance'];
-      var by = { hr: 'sekar', finance: 'bima', project: 'galih' }, done = status === 'Pending' ? 0 : status === 'Step2' ? 1 : status === 'Rejected' || status === 'Cancelled' ? 0 : steps.length;
-      var pre = { leave: 'LV', medical: 'MD', finance: 'FN', budget: 'BG', trip: 'BT' }[type] + '-' + today.slice(2, 4) + today.slice(5, 7) + '-';
+      var steps = Core.stepsFor(db, Core.find(db.users, id(who)), type, value), given = typeof status === 'number' ? status : status === 'Pending' || status === 'Rejected' ? 0 : steps.length, dec = [], used = [];
+      var sign = function (i, yes, why) { var by = Core.signers(db, id(who), steps[i]).filter(function (u) { return used.indexOf(u) < 0; })[0]; used.push(by); dec.push({ by: by, at: stamp(age + 1), approved: yes, note: why, step: steps[i], sign: yes ? scribble(by) : '' }); };
+      for (var i = 0; i < given; i++) sign(i, true, '');
+      if (status === 'Rejected') sign(0, false, 'Please attach the itemised invoice and send it again.');
+      var pre = { leave: 'LV', medical: 'MD', finance: 'FN', budget: 'BG', trip: 'BT', project: 'PJ' }[type] + '-' + today.slice(2, 4) + today.slice(5, 7) + '-';
       n[pre] = (n[pre] || 0) + 1;
-      var dec = steps.slice(0, done).map(function (s, i) { return { by: id(i && steps[0] === s ? 'raka' : by[s]), at: stamp(age + 1), approved: true, note: '', step: s }; });
-      if (status === 'Rejected') dec.push({ by: id(by[steps[0]]), at: stamp(age + 1), approved: false, note: 'Please attach the itemised invoice and send it again.', step: steps[0] });
-      db.requests.push({ id: pre + ('00' + n[pre]).slice(-3), type: type, owner: id(who), title: title, category: cat, amount: value, start: start, end: end || start, days: type === 'leave' ? Core.workingDays(start, end, []) : 0, projectId: pid == null ? '' : db.projects[pid].id, lines: lines || [], link: type === 'leave' || type === 'budget' || type === 'trip' ? '' : 'https://drive.google.com/', note: note || '', status: status === 'Step2' ? 'Pending' : status, step: done, steps: steps, decisions: dec, createdAt: stamp(age), updatedAt: stamp(age + 1), paidAt: status === 'Paid' ? stamp(age + 2) : '', paidBy: status === 'Paid' ? id('bima') : '', settle: null });
+      db.requests.push({ id: pre + ('00' + n[pre]).slice(-3), type: type, owner: id(who), title: title, category: cat, amount: value, start: start, end: end || start, days: type === 'leave' ? Core.workingDays(start, end, []) : 0, projectId: pid == null ? '' : db.projects[pid].id, lines: lines || [], link: type === 'medical' || type === 'finance' ? 'https://drive.google.com/' : '', note: note || '', status: typeof status === 'number' ? 'Pending' : status, step: given, steps: steps, decisions: dec, createdAt: stamp(age), updatedAt: stamp(age + 1), paidAt: status === 'Paid' ? stamp(age + 2) : '', paidBy: status === 'Paid' ? id('bima') : '', settle: null });
       return db.requests[db.requests.length - 1];
     }
     req('leave', 'laras', 'Annual leave', 'Annual leave', 0, thisYear(-150), thisYear(-147), null, 'Approved', -160);
@@ -51,20 +70,30 @@ var Demo = (function () {
     req('leave', 'arga', 'Annual leave', 'Annual leave', 0, thisYear(0), thisYear(6), null, 'Approved', -15);
     req('leave', 'yoga', 'Annual leave', 'Annual leave', 0, add(today, 5), add(today, 8), null, 'Approved', -9);
     req('leave', 'fajar', 'Annual leave', 'Annual leave', 0, add(today, 12), add(today, 16), null, 'Pending', -2, 'Family wedding in Solo.');
-    req('leave', 'intan', 'Special leave', 'Special leave', 0, add(today, 7), add(today, 9), null, 'Pending', -1, 'Moving house.');
+    req('leave', 'intan', 'Special leave', 'Special leave', 0, add(today, 7), add(today, 9), null, 1, -1, 'Moving house.');
+    req('leave', 'tiara', 'Annual leave', 'Annual leave', 0, add(today, 20), add(today, 22), null, 2, -4);
+    req('leave', 'putri', 'Annual leave', 'Annual leave', 0, add(today, 15), add(today, 17), null, 'Pending', -1, 'Visiting parents.');
     req('medical', 'laras', 'Dental claim', 'Dental', 850000, thisYear(-90), '', null, 'Paid', -88);
     req('medical', 'laras', 'Medicine claim', 'Medicine', 275000, thisYear(-6), '', null, 'Pending', -5);
-    req('medical', 'reza', 'Outpatient claim', 'Outpatient', 640000, thisYear(-8), '', null, 'Step2', -7, 'Follow-up visit.');
+    req('medical', 'reza', 'Outpatient claim', 'Outpatient', 640000, thisYear(-8), '', null, 1, -7, 'Follow-up visit.');
     req('medical', 'citra', 'Optical claim', 'Optical', 1450000, thisYear(-30), '', null, 'Approved', -28);
-    req('finance', 'fajar', 'Enumerator fees, batch 1', 'Cash advance', 92e6, add(today, -35), '', 0, 'Paid', -40);
+    req('finance', 'fajar', 'Enumerator fees, batch 1', 'Fund request', 92e6, add(today, -35), '', 0, 'Paid', -40);
     req('finance', 'laras', 'Flights to Makassar and Medan', 'Reimbursement', 28400000, add(today, -20), '', 0, 'Paid', -24);
     req('finance', 'nadine', 'Online panel licence', 'Vendor payment', 38500000, add(today, -10), '', 0, 'Approved', -12);
-    req('finance', 'laras', 'Enumerator fees, batch 2', 'Cash advance', 74e6, add(today, 4), '', 0, 'Pending', -1, 'Field starts Monday in four cities.');
+    req('finance', 'laras', 'Enumerator fees, batch 2', 'Fund request', 74e6, add(today, 4), '', 0, 'Pending', -1, 'Field starts Monday in four cities.');
     req('finance', 'tiara', 'Media monitoring, 3 months', 'Vendor payment', 57e6, add(today, -5), '', 1, 'Paid', -15);
-    req('finance', 'galih', 'Expert panel honoraria', 'Vendor payment', 21e6, add(today, 3), '', 1, 'Pending', -3);
-    req('finance', 'wulan', 'AR headset rental', 'Vendor payment', 125e6, add(today, 10), '', 2, 'Step2', -4, 'Quote from two vendors in the link.');
+    req('finance', 'tiara', 'Expert panel honoraria', 'Vendor payment', 21e6, add(today, 3), '', 1, 1, -3);
+    req('finance', 'wulan', 'AR headset rental', 'Vendor payment', 125e6, add(today, 10), '', 2, 2, -4, 'Quote from two vendors in the link.');
     req('finance', 'citra', 'Studio day, reshoot', 'Operational', 16500000, add(today, -3), '', 3, 'Rejected', -9);
-    req('budget', 'tiara', 'Budget: Museum AR experience', 'Project budget', 335e6, today, '', 2, 'Pending', -2, 'Based on the signed scope.', [{ category: 'People', item: 'AR developers, 4 months', amount: 190e6 }, { category: 'Production', item: '3D assets', amount: 95e6 }, { category: 'Travel', item: 'Site visits', amount: 50e6 }]);
+    req('finance', 'intan', 'Campaign video, first cut', 'Vendor payment', 88e6, add(today, -60), '', 3, 'Paid', -70);
+    req('finance', 'nadine', 'Data licence, one year', 'Vendor payment', 29500000, add(today, -14), '', 4, 'Paid', -18);
+    req('finance', 'fajar', 'Coding team, months 1 and 2', 'Fund request', 41e6, add(today, -22), '', 5, 'Paid', -26);
+    req('finance', 'arga', 'Sound library licence', 'Vendor payment', 9500000, add(today, -8), '', 6, 'Approved', -11);
+    req('finance', 'citra', 'Freelance animator', 'Fund request', 18e6, add(today, 5), '', 6, 1, -2);
+    req('finance', 'putri', 'Internet and software, this quarter', 'Operational', 13500000, add(today, -20), '', 7, 'Paid', -25);
+    req('finance', 'putri', 'Taxi and parking, client visits', 'Reimbursement', 640000, add(today, 2), '', null, 'Pending', -1);
+    req('budget', 'ratna', 'Budget: Museum AR experience', 'Project budget', 335e6, today, '', 2, 1, -2, 'Based on the signed scope.', [{ category: D, item: 'AR developers, 4 months', amount: 190e6, detail: '2 people x 4 months x Rp 23.750.000' }, { category: M, item: '3D assets', amount: 95e6, detail: '' }, { category: N, item: 'Site visits', amount: 50e6, detail: '' }]);
+    req('project', 'wulan', 'New project: Harbour visitor study', 'AE / Marcom Team', 0, add(today, 12), add(today, 120), 8, 'Pending', -1, 'Client asked to start after the holidays.');
 
     var cost = function (a, b, c) { return [{ category: 'Transport', item: 'Return flight', amount: a }, { category: 'Lodging', item: 'Hotel', amount: b }, { category: 'Daily allowance', item: 'Meals and local travel', amount: c }]; }, ADV = 'Advance before the trip';
     req('trip', 'laras', 'Makassar, enumerator training', ADV, 7600000, add(today, -4), add(today, -2), 0, 'Paid', -14, 'Two sessions with the field team.', cost(42e5, 22e5, 12e5));
@@ -72,10 +101,10 @@ var Demo = (function () {
     req('trip', 'nadine', 'Medan, client data workshop', 'Claim after the trip', 58e5, add(today, 9), add(today, 11), 1, 'Pending', -1, '', cost(34e5, 15e5, 9e5));
 
     var month = function (n) { var d = new Date(today.slice(0, 7) + '-15T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
-    var base = { raka: 38e6, sekar: 21e6, bima: 22e6, laras: 185e5, galih: 24e6, tiara: 12e6, yoga: 17e6, nadine: 115e5, fajar: 85e5, citra: 16e6, arga: 105e5, wulan: 165e5, reza: 95e5, intan: 8e6 };
+    var base = { raka: 38e6, sekar: 21e6, bima: 22e6, laras: 185e5, galih: 36e6, dimas: 22e6, andi: 13e6, putri: 75e5, ratna: 26e6, tiara: 12e6, yoga: 17e6, nadine: 115e5, fajar: 85e5, citra: 16e6, arga: 105e5, wulan: 165e5, reza: 95e5, intan: 8e6 };
     [[-2, 'Paid'], [-1, 'Paid'], [0, 'Waiting']].forEach(function (m) {
       var p = month(m[0]), rid = 'PAY-' + p, k = 0, slip = function (who, pid, lines) { db.payslips.push({ id: rid + '-' + ('00' + ++k).slice(-3), runId: rid, who: who, projectId: pid, lines: lines, net: lines.reduce(function (n, l) { return n + l.amount; }, 0) }); };
-      db.payruns.push({ id: rid, period: p, status: m[1], by: id('sekar'), decidedBy: m[1] === 'Paid' ? id('raka') : '', decidedAt: m[1] === 'Paid' ? p + '-24T03:00:00.000Z' : '', note: '', createdAt: p + '-22T03:00:00.000Z', paidAt: m[1] === 'Paid' ? p + '-25T03:00:00.000Z' : '' });
+      db.payruns.push({ id: rid, period: p, status: m[1], by: id('sekar'), decidedBy: m[1] === 'Paid' ? id('raka') : '', decidedAt: m[1] === 'Paid' ? p + '-24T03:00:00.000Z' : '', note: '', createdAt: p + '-22T03:00:00.000Z', paidAt: m[1] === 'Paid' ? p + '-25T03:00:00.000Z' : '', sign: m[1] === 'Paid' ? scribble(id('raka')) : '' });
       Object.keys(base).forEach(function (who) { var b = base[who]; slip(id(who), '', [{ label: 'Basic salary', amount: b }, { label: 'Transport and meals', amount: 15e5 }, { label: 'BPJS', amount: -Math.round(b * .03) }, { label: 'PPh 21', amount: -Math.round(b * .05) }]); });
       slip('Hendra Wijaya', db.projects[0].id, [{ label: 'Expert fee', amount: 75e5 }, { label: 'PPh 21', amount: -375e3 }]);
     });
@@ -83,13 +112,13 @@ var Demo = (function () {
     [['MacBook Pro 14', 'Laptop', 'laras', 'In use', 29e6], ['MacBook Pro 14', 'Laptop', 'arga', 'In use', 29e6], ['ThinkPad T14', 'Laptop', 'nadine', 'In use', 19e6], ['Meta Quest 3', 'AR headset', 'wulan', 'In use', 95e5], ['Meta Quest 3', 'AR headset', '', 'In repair', 95e5], ['Sony A7 IV', 'Camera', 'citra', 'In use', 36e6], ['Zoom H6 recorder', 'Other', '', 'In storage', 52e5]]
       .forEach(function (a, i) { db.assets.push({ id: 'AST-00' + (i + 1), name: a[0], category: a[1], serial: 'SN-' + (48213 + i * 977), status: a[3], holder: id(a[2]), bought: add(today, -400 + i * 37), value: a[4], note: '' }); });
 
-    [[0, 'Finish questionnaire for Medan', 'laras', 'Doing', 2, 'galih'], [0, 'Check enumerator contracts', 'laras', 'To do', -1, 'laras'], [0, 'Clean batch 1 data', 'nadine', 'Doing', 3, 'laras'], [0, 'Draft infographic set', 'citra', 'Review', 5, 'laras'], [0, 'Sampling plan', 'yoga', 'Done', -12, 'laras'], [1, 'Interview guide', 'tiara', 'To do', 6, 'galih'], [1, 'Competitor media scan', 'nadine', 'Doing', 1, 'galih'], [2, 'Storyboard for hall two', 'arga', 'Doing', 4, 'tiara'], [2, 'Headset test on site', 'reza', 'Done', -6, 'wulan'], [2, 'Review storyboard with client', 'laras', 'To do', 8, 'tiara'], [3, 'Rewrite campaign tagline', 'intan', 'To do', 12, 'laras']]
-      .forEach(function (t, i) { db.tasks.push({ id: 'TSK-' + ('00' + (i + 1)).slice(-3), projectId: db.projects[t[0]].id, title: t[1], detail: '', assignee: id(t[2]), due: add(today, t[4]), status: t[3], comments: i ? [] : [{ by: id('galih'), at: stamp(-1), text: 'Client asked for two more questions on trust.' }], createdBy: id(t[5]), createdAt: stamp(-14), updatedAt: stamp(-2) }); });
+    [[0, 'Finish questionnaire for Medan', 'laras', 'Doing', 2, 'yoga'], [0, 'Check enumerator contracts', 'laras', 'To do', -1, 'laras'], [0, 'Clean batch 1 data', 'nadine', 'Doing', 3, 'laras'], [0, 'Draft infographic set', 'citra', 'Review', 5, 'laras'], [0, 'Sampling plan', 'yoga', 'Done', -12, 'laras'], [1, 'Interview guide', 'tiara', 'To do', 6, 'ratna'], [1, 'Competitor media scan', 'nadine', 'Doing', 1, 'tiara'], [2, 'Storyboard for hall two', 'arga', 'Doing', 4, 'ratna'], [2, 'Headset test on site', 'reza', 'Done', -6, 'wulan'], [2, 'Review storyboard with client', 'laras', 'To do', 8, 'ratna'], [3, 'Rewrite campaign tagline', 'intan', 'To do', 12, 'laras'], [4, 'Chapter outline', 'nadine', 'Doing', 9, 'yoga'], [6, 'Export title presets', 'arga', 'Review', 3, 'citra']]
+      .forEach(function (t, i) { db.tasks.push({ id: 'TSK-' + ('00' + (i + 1)).slice(-3), projectId: db.projects[t[0]].id, title: t[1], detail: '', assignee: id(t[2]), due: add(today, t[4]), status: t[3], comments: i ? [] : [{ by: id('yoga'), at: stamp(-1), text: 'Client asked for two more questions on trust.' }], createdBy: id(t[5]), createdAt: stamp(-14), updatedAt: stamp(-2) }); });
 
-    [['Fieldwork stand-up', 0, '15:00', 'Meeting room 2', 0, 'galih', ['laras', 'yoga', 'nadine', 'fajar'], '', 'Planned'], ['AR prototype review', 2, '10:00', 'https://meet.google.com/', 2, 'tiara', ['wulan', 'reza', 'arga', 'laras'], '', 'Planned'], ['Monthly all hands', 6, '09:30', 'Main hall', null, 'raka', ['sekar', 'bima', 'laras', 'galih', 'tiara', 'yoga', 'nadine', 'fajar', 'citra', 'arga', 'wulan', 'reza', 'intan'], '', 'Planned'], ['Survey kickoff', -7, '13:00', 'Meeting room 1', 0, 'laras', ['yoga', 'nadine', 'fajar'], 'Sample stays at 1.200 people. Fajar confirms the Medan team by Friday. Nadine shares the data template.', 'Done']]
+    [['Fieldwork stand-up', 0, '15:00', 'Meeting room 2', 0, 'yoga', ['laras', 'nadine', 'fajar'], '', 'Planned'], ['AR prototype review', 2, '10:00', 'https://meet.google.com/', 2, 'ratna', ['wulan', 'reza', 'arga', 'laras'], '', 'Planned'], ['Monthly all hands', 6, '09:30', 'Main hall', null, 'raka', ['galih', 'dimas', 'sekar', 'bima', 'andi', 'putri', 'ratna', 'laras', 'tiara', 'yoga', 'nadine', 'fajar', 'citra', 'arga', 'wulan', 'reza', 'intan'], '', 'Planned'], ['Survey kickoff', -7, '13:00', 'Meeting room 1', 0, 'laras', ['yoga', 'nadine', 'fajar'], 'Sample stays at 1.200 people. Fajar confirms the Medan team by Friday. Nadine shares the data template.', 'Done']]
       .forEach(function (m, i) { db.meetings.push({ id: 'MTG-00' + (i + 1), title: m[0], date: add(today, m[1]), time: m[2], place: m[3], projectId: m[4] == null ? '' : db.projects[m[4]].id, host: id(m[5]), invited: m[6].map(id), code: String(482913 + i * 1177), present: m[8] === 'Done' ? [id(m[5]), id('yoga'), id('fajar')] : [], minutes: m[7], status: m[8] }); });
 
-    db.audit = [{ id: 'A001', at: stamp(-9), by: id('raka'), action: 'Changed rules', target: '', detail: 'leaveQuota, medicalQuota' }, { id: 'A002', at: stamp(-7), by: id('raka'), action: 'Edited person', target: id('galih'), detail: 'hr:user finance:approval project:approval report:approval settings:user' }, { id: 'A003', at: stamp(-4), by: id('wulan'), action: 'Submitted', target: '', detail: 'AR headset rental' }];
+    db.audit = [{ id: 'A001', at: stamp(-9), by: id('dimas'), action: 'Changed rules', target: '', detail: 'leaveQuota, medicalQuota' }, { id: 'A002', at: stamp(-7), by: id('dimas'), action: 'Edited person', target: id('ratna'), detail: 'hr:user finance:user project:approval report:approval settings:user payroll:user level:G1' }, { id: 'A003', at: stamp(-4), by: id('wulan'), action: 'Submitted', target: '', detail: 'AR headset rental' }];
     db.dirty = [];
     return db;
   }
@@ -130,9 +159,9 @@ var Demo = (function () {
   /** This app's own records when it fronts the Mores App: only what Mores does not keep. */
   function front(today) {
     var db = build(today), code = {};
-    db.projects.forEach(function (p, i) { code[p.id] = p.id = CODES[i]; });
+    db.projects = db.projects.slice(0, CODES.length); db.projects.forEach(function (p, i) { code[p.id] = p.id = CODES[i]; });
     var old = build(today).projects.map(function (p) { return p.id; }), to = function (x) { x.projectId = CODES[old.indexOf(x.projectId)] || ''; };
-    db.requests = db.requests.filter(function (r) { return r.type === 'budget'; }); db.requests.forEach(to); db.invoices.forEach(to);
+    db.requests = db.requests.filter(function (r) { return r.type === 'budget'; }); db.requests.forEach(to); db.invoices.forEach(to); db.tasks = db.meetings = [];
     db.audit = db.audit.filter(function (a) { return a.action !== 'Changed rules'; });
     return db;
   }

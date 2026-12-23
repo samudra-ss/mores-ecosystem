@@ -60,7 +60,7 @@ function api(action, payload) {
   var id = PropertiesService.getScriptProperties().getProperty('DB_ID');
   if (!id) return { ok: false, message: 'The app is not set up yet. Run setup() once in the script editor.' };
 
-  var reading = action === 'view', lock = LockService.getScriptLock();
+  var reading = action === 'view' || action === 'signatures', lock = LockService.getScriptLock();
   if (!reading && !lock.tryLock(20000)) return { ok: false, message: 'Someone else is saving right now. Try again in a moment.' };
   var result, db, request;
   try {

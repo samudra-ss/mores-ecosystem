@@ -22,23 +22,40 @@ See [docs/DEPLOY.md](docs/DEPLOY.md) to install it, and [docs/SWITCH.md](docs/SW
 
 | Menu | What is in it |
 |---|---|
-| Dashboard | Allowances left, approvals waiting, teams, and people as a table or cards |
+| Dashboard | One board per job: BOD, all transactions (admin), Finance, HR, Projects, What you run, and My dashboard for everyone |
 | Human Resource | Off days, medical reimbursement, business trips, payslips, assets, people, approvals |
 | The Financier | Submissions, approvals, payments, trip settlement, payroll |
-| The Project | Projects, each with Tasks, Budget, Spending and Billing, plus a task board and agenda |
-| The Report | Own allowances, requests and projects, plus a company report for approvers |
-| Settings | Theme, font size, people and roles, teams, rules, activity log |
+| The Project | Client projects, Research and Creative initiatives, office budgets, tasks and agenda. Budgets can be filled from an Excel template |
+| The Report | Own allowances and requests, budget used and remaining per project, all transactions for admin and BOD, company report |
+| Settings | Theme, font size, people, levels and roles, teams, rules, activity log |
 
 ## Roles
 
 Each person has a separate role (User, Approval or Admin) for each menu, and one more for payroll.
 
-- Nobody can approve their own request.
-- Off days: HR approves.
-- Medical claims: HR, then finance. Finance does not see the category or notes.
-- Finance submissions: one finance approver, or two different ones from Rp 100 million. The limit is in Settings.
-- Project budgets: the project approver, then finance. Only teams marked "Adds projects and budgets" can create them.
-- Business trips: HR, then finance. A finance admin settles the real costs against the advance.
+People also have a team and a level in it. Members of the board carry a BOD mark instead of a level.
+
+| Team | Levels, lowest first |
+|---|---|
+| HQ | Officer, Specialist / SPV, Manager |
+| Consultant | G3, G2, G1 |
+| AE / Marcom | Junior AE, Senior AE |
+| Research | Research Officer, Program Director |
+| Creative | Junior Creative, Creative Specialist, Head of Creative |
+
+| Request | Signatures, in order |
+|---|---|
+| Off days | Project manager, HR, one BOD member. In the HQ Team, or without a project: one level up, HR, one BOD member |
+| Medical claim | HR, finance manager. Finance does not see the category or notes |
+| Fund request, reimbursement, vendor payment | Finance manager, one BOD member. Above Rp 100 million, two BOD members |
+| Project, initiative or office budget | Sent by the project manager only. Same signatures as a fund request |
+| Business trip | HR, finance manager, BOD by the same limit. A finance admin settles the real costs |
+| New project, initiative or office budget | Project approver |
+
+- Every approval is signed by hand on screen. A signature is never saved for reuse. Rejecting needs a reason instead.
+- Nobody signs their own request, and nobody signs the same request twice. If the only holder of a role is the one asking, a BOD member signs that step.
+- A project's progress and money are open to its project manager, the division lead, BOD, admin, finance and project approvers. Other members see the team and tasks.
+- A settings admin can review every request but signs only with the matching role. Health details and salaries stay closed to them.
 - Payroll: a payroll admin prepares it, and a different person with the payroll role approves it. Nobody else sees salaries, not even a finance or settings admin. A settings admin can hand out the payroll role, and that is recorded in the activity log.
 - Only a finance admin can mark something paid.
 
@@ -51,6 +68,7 @@ Each person has a separate role (User, Approval or Admin) for each menu, and one
 | `src/Server.gs` | Google sign-in, Sheet storage, email |
 | `src/app.*` | The interface |
 | `src/demo.js`, `src/mock.js` | Demo only |
+| `assets/MORES-Project-Budget.xlsx` | The budget template. `tools/make_template.py` builds it |
 
 ```bash
 npm test        # rules, permissions and the Google adapter

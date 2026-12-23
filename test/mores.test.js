@@ -43,7 +43,7 @@ test('project spending comes from Mores, refused requests cost nothing, closed l
 });
 test('projects are set up from the Mores list, with its name and code', () => {
   const db = fresh(), d = { status: 'Active', lead: em('laras'), members: [], start: T, end: T, value: 0, progress: 0, name: 'Fake', client: 'Fake' };
-  no(db, 'laras', 'saveProject', d, /Mores project list/); no(db, 'laras', 'saveProject', { ...d, code: 'STC90001' }, /already set up/); no(db, 'arga', 'saveProject', { ...d, code: 'STC90006' }, /Only consultants/);
+  no(db, 'laras', 'saveProject', d, /Mores project list/); no(db, 'laras', 'saveProject', { ...d, code: 'STC90001' }, /already set up/); no(db, 'arga', 'saveProject', { ...d, code: 'STC90006' }, /does not add projects/);
   const offered = view(db, 'laras').mores.projects.map(p => p.id); assert.deepEqual(offered.sort(), ['INF90007', 'STC90006']);
   assert.equal(run(db, 'laras', 'saveProject', { ...d, code: 'STC90006' }).ok, true);
   const row = Core.find(db.projects, 'STC90006'); assert.equal(row.name, 'Harbour visitor study'); assert.equal(row.client, 'Teluk Biru Port');
@@ -52,15 +52,15 @@ test('projects are set up from the Mores list, with its name and code', () => {
 });
 test('people from Mores arrive with the lowest role, once, by an admin', () => {
   const db = fresh(); no(db, 'bima', 'importPeople', {}, /settings admin/);
-  assert.equal(view(db, 'raka').mores.toImport, 1); assert.equal(run(db, 'raka', 'importPeople', {}).ok, true);
-  const u = Core.find(db.users, em('dewi')); assert.ok(Core.MODULES.every(m => u.access[m] === 'user')); assert.equal(u.team, 'hq');
-  no(db, 'raka', 'importPeople', {}, /already here/);
+  assert.equal(view(db, 'dimas').mores.toImport, 1); assert.equal(run(db, 'dimas', 'importPeople', {}).ok, true);
+  const u = Core.find(db.users, em('dewi')); assert.ok(Core.MODULES.every(m => u.access[m] === 'user')); assert.equal(u.team, 'hq'); assert.equal(u.bod, false);
+  no(db, 'dimas', 'importPeople', {}, /already here/);
 });
 test('a changed or missing sheet is reported, never shown as empty', () => {
   const t = Demo.sheets(T); t.requests[0][t.requests[0].indexOf('Overall Status')] = 'Status Akhir';
   assert.throws(() => Mores.read(t), /"Data" no longer has a column called "Overall Status"/);
   const db = fresh(); db.mores = { problem: 'Sheet gone', links: {} };
-  assert.equal(view(db, 'raka').mores.problem, 'Sheet gone'); assert.match(view(db, 'laras').mores.problem, /cannot be read/); assert.ok(!view(db, 'laras').mores.problem.includes('gone'));
+  assert.equal(view(db, 'dimas').mores.problem, 'Sheet gone'); assert.match(view(db, 'laras').mores.problem, /cannot be read/); assert.ok(!view(db, 'laras').mores.problem.includes('gone'));
   no(db, 'laras', 'submitFinance', {}, /Mores App/); no(db, 'laras', 'submitBudget', { projectId: 'STC90001', lines: [] }, /cannot be read/);
 });
 

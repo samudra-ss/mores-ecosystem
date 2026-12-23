@@ -23,7 +23,7 @@ Installing this app does not turn the old one off. Keep the old app running unti
 ## Not here yet
 
 - Family members and outside experts as their own lists
-- Signed PDF forms with QR verification
+- Signed PDF forms with QR verification. Approvals carry a drawn signature inside the app, not a certified electronic signature
 - Uploading files directly
 - Google Calendar and Meet sync
 - Reminders for ending contracts and payment terms
@@ -36,10 +36,10 @@ If any of these is required by law, an auditor or a client, settle it before you
 
 | When | What | Who |
 |---|---|---|
-| Mon 28 Dec | Install and connect ([DEPLOY.md](DEPLOY.md)). Add people, set roles and teams, set up the open projects | Settings admin |
-| Mon 28 to Wed 30 Dec | Three to five people sign in and check their projects and submissions. Requests, trips, payroll, tasks, agenda and assets stay in the old app until the switch | Pilot group |
-| By Wed 30 Dec | Settings, Rules: leave days, medical allowance, two-approver limit, 2027 holidays (below) | HR and finance admins |
-| Wed 30 Dec | Go or no-go. If someone cannot sign in, or a project total looks wrong, move the date | Whoever owns the decision |
+| Mon 28 Dec | Install and connect ([DEPLOY.md](DEPLOY.md)). Add people, set BOD, approvers, teams, levels, division leads and project managers, set up the open projects | Settings admin |
+| Mon 28 to Wed 30 Dec | Three to five people sign in and check their projects and submissions. A project manager sends one real budget, and finance and the BOD sign it, on the phones they will really use. Requests, trips, payroll, tasks, agenda and assets stay in the old app until the switch | Pilot group |
+| By Wed 30 Dec | Settings, Rules: leave days, medical allowance, one-BOD limit, 2027 holidays (below) | HR and finance admins |
+| Wed 30 Dec | Go or no-go. If someone cannot sign in, a signature fails, or a project total looks wrong, move the date | Whoever owns the decision |
 | Fri 1 Jan | Run `switchOver` once in the script editor, signed in as a settings admin. It copies each project's spending total and disconnects the old sheets without changing them | Settings admin |
 | Fri 1 Jan | New requests stop in the old app, except payroll | Owner of the old app |
 | Mon 4 Jan | First working day. Everyone files here | Everyone |
