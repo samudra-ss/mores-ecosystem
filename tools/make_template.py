@@ -85,7 +85,7 @@ for i, (n, h) in enumerate(SECTIONS): put(g, f'A{16+i}', i + 1, align='center');
 for ws in (b, g):
     for line in ws.iter_rows(min_row=9):
         for c in line:
-            if c.column_letter in 'DH': c.alignment = Alignment(indent=1, vertical='center', wrap_text=c.alignment.wrap_text)
+            if c.column_letter in 'DH': c.alignment = Alignment(horizontal='left', indent=1, vertical='center', wrap_text=c.alignment.wrap_text)
 for ws in (s, g): ws.page_setup.orientation = 'landscape'; ws.page_setup.paperSize = 9; ws.page_setup.fitToWidth = 1; ws.page_setup.fitToHeight = 0; ws.sheet_properties.pageSetUpPr.fitToPage = True
 out = os.path.join(os.path.dirname(__file__), '..', 'assets', 'MORES-Project-Budget.xlsx')
 wb.save(out)
