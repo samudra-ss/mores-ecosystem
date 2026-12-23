@@ -112,7 +112,7 @@ dialog form,dialog .in{display:grid;gap:1rem;padding:1.375rem}.f{display:grid;ga
 /**
  * MORES Ecosystem: the rulebook.
  * Every permission check and approval rule lives here, with no Google or browser calls,
- * so the live Apps Script app and the desktop mock-up run exactly the same logic.
+ * so the live Apps Script app and the web demo run exactly the same logic.
  *
  * Core.handle(db, email, action, payload, clock) changes `db` in place, records what changed
  * in db.dirty as [table, row], and returns the view that this one person may see.
@@ -754,7 +754,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       var r = V.rules, a = V.mores ? { settings: V.me.access.settings } : V.me.access, f = function (k, t, v, hint, x) { return '<label class="f"><span>' + t + '</span><input id="r-' + k + '" name="' + k + '" value="' + esc(v) + '" ' + (x || '') + '><small class="mute">' + hint + '</small></label>'; };
       return '<section class="panel"><form data-f="rules" class="stackv" style="max-width:40rem">' + (a.hr === 'admin' ? '<h2>Human Resource</h2><div class="fgrid">' + f('leaveQuota', 'Leave days per year', r.leaveQuota, 'Unless a person has their own number', 'inputmode="numeric"') + f('medicalQuota', 'Medical allowance per year', money(r.medicalQuota), 'In rupiah', 'inputmode="numeric" data-money') + '</div><label class="f"><span>Public holidays and joint leave</span><textarea id="r-holidays" name="holidays" placeholder="2027-01-01">' + esc(r.holidays.join('\n')) + '</textarea><small class="mute">One date per line, like 2027-01-01. These days are not counted as leave.</small></label>' : '') +
         (a.finance === 'admin' ? '<h2>The Financier</h2>' + f('dualApprovalFrom', 'Two approvers needed from', money(r.dualApprovalFrom), 'In rupiah', 'inputmode="numeric" data-money') : '') +
-        (a.settings === 'admin' ? '<h2>Email</h2><label class="check"><input type="checkbox" id="r-mail" name="emailNotices"' + (r.emailNotices ? ' checked' : '') + '> Email approvers and requesters when something changes</label>' + (LIVE ? '' : '<p class="mute small">The mock-up never sends email.</p>') : '') + '<p class="err"></p><div><button class="btn main">Save rules</button></div></form></section>';
+        (a.settings === 'admin' ? '<h2>Email</h2><label class="check"><input type="checkbox" id="r-mail" name="emailNotices"' + (r.emailNotices ? ' checked' : '') + '> Email approvers and requesters when something changes</label>' + (LIVE ? '' : '<p class="mute small">The demo never sends email.</p>') : '') + '<p class="err"></p><div><button class="btn main">Save rules</button></div></form></section>';
     },
     'settings/log': function () { return V.audit ? '<section class="panel"><div class="row"><h2>Activity log</h2></div>' + table(['When', 'Who', 'What', 'Detail'], V.audit.map(function (a) { return { c: [when(a.at), esc(person(a.by).name), esc(a.action) + (a.target ? ' <span class="mute">' + esc(a.target) + '</span>' : ''), esc(a.detail)] }; }), 'Nothing yet.') + '</section>' : hidden(); }
   };
@@ -807,7 +807,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<div class="who"><div class="row" style="flex-wrap:nowrap">' + av({ name: V.me.name, team: V.me.team }) + '<span class="grow"><strong>' + esc(V.me.name) + '</strong><div class="small mute">' + esc(teamName(V.me.team)) + '</div></span></div>' + (LIVE ? '' : '<button type="button" class="nav" data-a="logout" style="margin-top:.5rem">' + icon('out') + 'Switch person</button>') + '</div></nav><main class="page">' + top +
       (V.mores && V.mores.problem ? '<p class="note warn" role="alert" style="margin-bottom:1rem">' + esc(V.mores.problem) + '</p>' : '') +
       (tabs.length > 1 ? '<div class="tabs">' + tabs.map(function (t) { return '<button type="button" data-a="tab" data-v="' + t[0] + '"' + (t[0] === S.tab ? ' aria-current="true"' : '') + '>' + esc(t[1]) + (t[2] ? ' <span class="count">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div>' : '') + PAGE[key]() +
-      (LIVE ? '' : '<p class="small mute" style="margin-top:1.5rem">Mock-up with invented people and amounts. ' + (S.page === 'settings' || innerWidth < 821 ? '<button type="button" class="link" data-a="logout">Switch person</button>' : '') + '</p>') + '</main></div>';
+      (LIVE ? '' : '<p class="small mute" style="margin-top:1.5rem">Demo with invented people and amounts. Changes stay in your browser. ' + (S.page === 'settings' || innerWidth < 821 ? '<button type="button" class="link" data-a="logout">Switch person</button>' : '') + '</p>') + '</main></div>';
     try { sessionStorage.setItem('mores-page', JSON.stringify([S.page, S.tab, S.project])); } catch (e) {}
   }
   function go(v) {
@@ -821,7 +821,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   function login() {
     V = null; document.documentElement.dataset.theme = 'dark'; document.documentElement.dataset.size = 'normal';
     var P = Mock.people(), at = function (k) { return P.filter(function (p) { return p.id === k + '@demo.example'; })[0]; }, line = function (k, d) { var p = at(k); return p && p.active ? '<button type="button" class="line" data-a="enter" data-v="' + esc(p.id) + '"><span class="av a' + ['consultant', 'research', 'creative', 'ar', 'hq'].indexOf(p.team) + '">' + esc(initials(p.name)) + '</span><span class="grow"><strong>' + esc(p.name) + '</strong><span class="small mute">' + d + '</span></span></button>' : ''; };
-    app.innerHTML = poster('<h2 style="font-size:1.375rem">Who are you today?</h2><p class="mute" style="margin:.25rem 0 1.25rem">The live app signs you in with your company Google account. This mock-up lets you step into any role.</p>' +
+    app.innerHTML = poster('<h2 style="font-size:1.375rem">Who are you today?</h2><p class="mute" style="margin:.25rem 0 1.25rem">The live app signs you in with your company Google account. This demo lets you step into any role.</p>' +
       '<div class="radio" style="margin-bottom:1.25rem">' + [['front', 'Front of the Mores App'], ['full', 'Everything in one app']].map(function (m) { return '<button type="button" data-a="mode" data-v="' + m[0] + '" aria-pressed="' + (Mock.mode === m[0]) + '">' + m[1] + '</button>'; }).join('') + '</div>' +
       '<h3>Admin</h3>' + line('raka', 'Runs every menu') + '<br><h3>Approval</h3>' + line('sekar', Mock.mode === 'front' ? 'Runs people, signs no finance requests' : 'Decides off days and medical claims') + line('bima', Mock.mode === 'front' ? 'First signer, sees every submission' : 'Decides and pays finance submissions') + line('galih', Mock.mode === 'front' ? 'Second signer, decides project budgets' : 'Decides project budgets, consulting lead') + '<br><h3>User</h3>' + line('laras', 'Consultant, can add projects and budgets') + line('arga', 'Creative team, files own requests') +
       '<br><button type="button" class="btn sm" data-a="reset">Start over with fresh demo data</button>');
@@ -846,7 +846,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   var tt; function toast(m) { $('#toast').textContent = m; clearTimeout(tt); tt = setTimeout(function () { $('#toast').textContent = ''; }, 3500); }
   function start() {
     if (LIVE) app.innerHTML = poster('<div class="row"><span class="spin"></span><p>Signing you in with your company Google account.</p></div>');
-    call('view').then(function (r) {
+    return call('view').then(function (r) {
       if (!r.ok) return denied(r);
       V = r.view; try { var s = JSON.parse(sessionStorage.getItem('mores-page')); if (s && (s[0] === 'dashboard' || TABS[s[0]])) { S.page = s[0]; S.tab = s[1]; S.project = s[2]; } } catch (e) {}
       render();
@@ -931,8 +931,12 @@ if (typeof module !== 'undefined') module.exports = Core;
     dlg.onsave = null;
   }
 
-  function csv(name, rows) {
+  async function csv(name, rows) {
     var t = '\ufeff' + rows.map(function (r) { return r.map(function (c) { c = String(c == null ? '' : c); if (/^[=+\-@\t\r]/.test(c) && isNaN(c)) c = "'" + c; return '"' + c.replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+    if (window.claude && claude.use) { // the hosted demo: a page there cannot start a download itself
+      try { var d = await claude.use('downloads'); if (!d) return toast('Downloads are not available in this view.'); await d.save({ filename: name, data: t }); } catch (e) { toast('The file was not saved.'); }
+      return;
+    }
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv' })); a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
 
@@ -961,7 +965,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     csvMe: function () { csv('my-requests-' + V.today + '.csv', [['ID', 'Type', 'Title', 'Start', 'End', 'Days', 'Amount', 'Project', 'Status']].concat(mine().map(function (r) { return [r.id, r.type, r.title, r.start, r.end, r.days, r.amount, r.projectName, r.status]; }))); },
     csvAll: function () { if (V.mores) return csv('projects-per-person-' + V.today + '.csv', [['Name', 'Email', 'Team', 'Projects']].concat(V.company.map(function (c) { var u = person(c.id); return [u.name, u.id, teamName(u.team), c.projects]; }))); csv('company-allowances-' + V.today + '.csv', [['Name', 'Email', 'Team', 'Leave quota', 'Leave used', 'Leave waiting', 'Medical quota', 'Medical used', 'Medical waiting', 'Projects']].concat(V.company.map(function (c) { var u = person(c.id); return [u.name, u.id, teamName(u.team), c.leave.quota, c.leave.used, c.leave.held, c.medical.quota, c.medical.used, c.medical.held, c.projects]; }))); },
     enter: function (v) { Mock.user = v; S.page = 'dashboard'; S.tab = S.project = S.q = S.team = S.status = ''; try { sessionStorage.setItem('mores-user', v); sessionStorage.removeItem('mores-page'); } catch (e) {} start(); scrollTo(0, 0); },
-    logout: function () { try { sessionStorage.removeItem('mores-user'); } catch (e) {} login(); scrollTo(0, 0); },
+    logout: function () { Mock.user = ''; try { sessionStorage.removeItem('mores-user'); } catch (e) {} login(); scrollTo(0, 0); },
     reset: function () { Mock.reset(); login(); toast('Demo data is fresh again.'); }
   };
   function decide(id, yes) { var el = $('form', dlg); guard(function () { return save('decide', { id: id, approve: yes, note: el.elements.note.value }, yes ? 'Approved.' : 'Rejected.'); }, el); }
@@ -969,7 +973,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   document.addEventListener('click', function (e) {
     if (e.target === dlg) return dlg.close();
     var el = e.target.closest('[data-a]'); if (!el) return;
-    var a = el.dataset.a; if (A[a]) A[a](el.dataset.v, el); else if (F[a]) F[a](el.dataset.v);
+    var a = el.dataset.a; if (A[a]) A[a](el.dataset.v, el); else if (F[a]) { S.form = [a, el.dataset.v]; F[a](el.dataset.v); }
   });
   document.addEventListener('submit', function (e) {
     e.preventDefault(); var el = e.target, f = el.dataset.f;
@@ -985,7 +989,27 @@ if (typeof module !== 'undefined') module.exports = Core;
     if ($('#sum') && dlg.contains(t)) { var x = t.form.elements, a = x.start.value, b = x.end.value, d = a && b && a <= b && Date.parse(b) - Date.parse(a) < 366 * 864e5 ? Core.workingDays(a, b, V.rules.holidays) : 0, left = V.me.leave.left; $('#sum').textContent = !d ? left + ' days of annual leave left.' : plural(d, 'working day') + (x.category.value === 'Annual leave' && a.slice(0, 4) === V.today.slice(0, 4) ? '. ' + (d > left ? 'You only have ' + left + ' left.' : 'You will have ' + (left - d) + ' left.') : '.'); }
   });
 
-  if (LIVE) start(); else { try { Mock.mode = sessionStorage.getItem('mores-mode') || 'front'; Mock.user = sessionStorage.getItem('mores-user') || ''; } catch (e) {} if (Mock.user) start(); else login(); }
+  // ---------- demo page ----------
+  function fields() { return [].slice.call(document.querySelectorAll('#app input,#app select,#app textarea,#dlg input,#dlg select,#dlg textarea')); }
+  function demo(was) {
+    try { Mock.mode = sessionStorage.getItem('mores-mode') || 'front'; Mock.user = sessionStorage.getItem('mores-user') || ''; } catch (e) {}
+    if (was) { Mock.mode = was.mode; Mock.user = was.user; }
+    if (!Mock.user) return login();
+    start().then(function () { // a new version of the page reloads it: put back the open form and what was typed
+      if (!was || !V) return;
+      S.page = was.at[0]; S.tab = was.at[1]; S.project = was.at[2]; render();
+      if (was.form && F[was.form[0]]) { S.form = was.form; F[was.form[0]](was.form[1]); }
+      while (was.form && was.form[0] === 'budget' && fields().length < was.typed.length) A.addLine();
+      var now = fields(); if (now.length !== was.typed.length) return;
+      now.forEach(function (e, i) { if (e.type === 'checkbox') e.checked = was.typed[i]; else e.value = was.typed[i]; if (e.isConnected) e.dispatchEvent(new Event('input', { bubbles: true })); });
+    });
+  }
+  if (LIVE) return start();
+  // The hosting page may switch the theme from outside. The app's own setting wins.
+  new MutationObserver(function () { var r = document.documentElement, t = V ? prefs().theme : 'dark'; if (r.dataset.theme !== t) r.dataset.theme = t; }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  var hot = window.claude && claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(function () { return { mode: Mock.mode, user: Mock.user, at: [S.page, S.tab, S.project], form: dlg.open ? S.form : null, typed: fields().map(function (e) { return e.type === 'checkbox' ? e.checked : e.value; }) }; });
+  if (hot && hot.ready) hot.ready(function (d) { demo(d && d.typed ? d : null); }); else demo(hot && hot.data && hot.data.typed ? hot.data : null);
 })();
 </script>
 </body>

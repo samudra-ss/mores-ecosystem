@@ -1,4 +1,4 @@
-/** Invented people, clients and amounts for the desktop mock-up. Never deployed to the live app. */
+/** Invented people, clients and amounts for the web demo. Never deployed to the live app. */
 var Demo = (function () {
   'use strict';
   function build(today) {

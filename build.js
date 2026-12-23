@@ -1,4 +1,4 @@
-// node build.js: makes dist/apps-script (paste into Google) and desktop/app (one offline file).
+// node build.js: makes dist/apps-script (the live app, for Google) and dist/demo (the web demo).
 const fs = require('fs'), path = require('path'), R = p => path.join(__dirname, p), read = p => fs.readFileSync(R(p), 'utf8');
 const data = (p, type) => `data:${type};base64,` + fs.readFileSync(R(p)).toString('base64');
 const css = read('src/app.css').replace('__FONT__', () => data('assets/plus-jakarta-sans-latin-wght-normal.woff2', 'font/woff2'));
@@ -12,7 +12,5 @@ out('dist/apps-script/Mores.gs', mores);
 out('dist/apps-script/Server.gs', read('src/Server.gs'));
 out('dist/apps-script/appsscript.json', read('src/appsscript.json'));
 out('dist/apps-script/Index.html', page([core, app]));
-out('desktop/app/MORES-Ecosystem.html', page([core, mores, read('src/demo.js'), read('src/mock.js'), app]));
-fs.copyFileSync(R('assets/mores.ico'), R('desktop/app/mores.ico'));
-// One file that carries the icon and the page. Windows stops reading at "exit /b"; PowerShell unpacks the rest.
-out('desktop/Install-MORES.bat', (read('desktop/install.template.bat') + '::MORES-ICON::\n' + fs.readFileSync(R('assets/mores.ico')).toString('base64') + '\n::MORES-PAGE::\n' + read('desktop/app/MORES-Ecosystem.html')).replace(/\r?\n/g, '\r\n'));
+const about = 'Clickable demo of an employee web app with invented people and amounts. Pick a person to enter as an admin, an approver or a user, then try finance submissions, projects, budgets, off days, medical claims, reports and settings. Dark dashboard with pastel cards, a people table or profile cards, filters and status labels.';
+out('dist/demo/index.html', page([core, mores, read('src/demo.js'), read('src/mock.js'), app]).replace('<title>MORES Ecosystem</title>', '<title>MORES Ecosystem demo</title>\n<meta name="claude:search" content="' + about + '">'));

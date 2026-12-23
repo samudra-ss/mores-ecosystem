@@ -1,7 +1,7 @@
 /**
  * MORES Ecosystem: the rulebook.
  * Every permission check and approval rule lives here, with no Google or browser calls,
- * so the live Apps Script app and the desktop mock-up run exactly the same logic.
+ * so the live Apps Script app and the web demo run exactly the same logic.
  *
  * Core.handle(db, email, action, payload, clock) changes `db` in place, records what changed
  * in db.dirty as [table, row], and returns the view that this one person may see.

@@ -1,4 +1,4 @@
-/** Desktop mock-up backend: the real rulebook, invented data, kept in this browser only. */
+/** Web demo backend: the real rulebook, invented data, kept in this browser only. */
 var Mock = (function () {
   'use strict';
   var KEY = { front: 'mores-ecosystem-front-1', full: 'mores-ecosystem-demo-1' }, memory = {};

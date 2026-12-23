@@ -3,15 +3,13 @@
 The new front of the Mores App: finance submissions, projects, budgets, people and personal reports, with links into the Mores App for off days, medical, trips and payroll.
 It runs on Google Apps Script with a Google Sheet as the database, like the other Mores apps.
 
-## Try the mock-up on Windows
+## Try the demo
 
-Double-click `desktop/Install-MORES.bat`. It needs no install rights, no unzipping and no internet. It puts a MORES Ecosystem icon on the desktop and opens the app. That one file is all you need to pass on.
-
-`desktop/Start-MORES.bat` opens the copy in `desktop/app` without adding an icon.
+The demo is one web page, `dist/demo/index.html`. Host it anywhere, or open the file in a browser. There is nothing to install.
 
 The first screen switches between two versions: "Front of the Mores App", which is what goes live now, and "Everything in one app", where leave and medical are also kept here.
 
-The mock-up uses invented people and amounts, saved only in that browser. It runs the same rules as the live app.
+The demo uses invented people and amounts. What you change is saved only in your own browser. It runs the same rules as the live app.
 
 ## Put it live
 
@@ -54,11 +52,11 @@ Each person has a separate role (User, Approval or Admin) for each menu.
 | `src/mores.js` | Reads the existing Mores sheets, never writes |
 | `src/Server.gs` | Google sign-in, Sheet storage, email |
 | `src/app.*` | The interface |
-| `src/demo.js`, `src/mock.js` | Mock-up only |
+| `src/demo.js`, `src/mock.js` | Demo only |
 
 ```bash
 npm test        # rules, permissions and the Google adapter
-npm run build   # writes dist/apps-script and desktop/app
+npm run build   # writes dist/apps-script and dist/demo
 ```
 
 Plus Jakarta Sans is used under the SIL Open Font License (`assets/PlusJakartaSans-LICENSE.txt`).
