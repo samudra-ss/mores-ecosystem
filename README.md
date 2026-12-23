@@ -1,47 +1,45 @@
 # MORES Ecosystem
 
-The new front of the Mores App: finance submissions, projects, budgets, people and personal reports, with links into the Mores App for off days, medical, trips and payroll.
+The employee app that replaces the Mores App: off days, claims, trips, payslips, finance, payroll, projects, tasks, meetings, assets and reports.
 It runs on Google Apps Script with a Google Sheet as the database, like the other Mores apps.
 
 ## Try the demo
 
 The demo is one web page, `dist/demo/index.html`. Host it anywhere, or open the file in a browser. There is nothing to install.
 
-The first screen switches between two versions: "Front of the Mores App", which is what goes live now, and "Everything in one app", where leave and medical are also kept here.
-
 The demo uses invented people and amounts. What you change is saved only in your own browser. It runs the same rules as the live app.
 
 ## Put it live
 
-See [docs/DEPLOY.md](docs/DEPLOY.md).
+See [docs/DEPLOY.md](docs/DEPLOY.md) to install it, and [docs/SWITCH.md](docs/SWITCH.md) for what it replaces and how to leave the Mores App safely.
 
 ## Two ways to run it
 
-- **Connected** (Script Properties name the Mores sheets): the Mores apps keep their records. This app reads them, adds project teams, budgets and billing, and refuses to file anything Mores already owns.
-- **Standalone** (no properties set): every record lives in this app's own Sheet. The rules under Roles describe this mode.
-
-While connected, who can see or sign a finance submission follows the Mores finance settings. Roles in this app never widen it.
+- **On its own** (the goal): every record lives in this app's own Sheet. The rules under Roles describe this.
+- **Connected** (only while moving over): Script Properties name the old Mores sheets. The app reads them, never writes to them, and refuses to file anything the old app still owns. `switchOver()` ends this.
 
 ## Menus
 
 | Menu | What is in it |
 |---|---|
 | Dashboard | Allowances left, approvals waiting, teams, and people as a table or cards |
-| Human Resource | Off days, medical reimbursement, people, approvals |
-| The Financier | Submissions, approvals, payments |
-| The Project | Projects, each with Budget, Spending and Billing |
+| Human Resource | Off days, medical reimbursement, business trips, payslips, assets, people, approvals |
+| The Financier | Submissions, approvals, payments, trip settlement, payroll |
+| The Project | Projects, each with Tasks, Budget, Spending and Billing, plus a task board and agenda |
 | The Report | Own allowances, requests and projects, plus a company report for approvers |
 | Settings | Theme, font size, people and roles, teams, rules, activity log |
 
 ## Roles
 
-Each person has a separate role (User, Approval or Admin) for each menu.
+Each person has a separate role (User, Approval or Admin) for each menu, and one more for payroll.
 
 - Nobody can approve their own request.
 - Off days: HR approves.
 - Medical claims: HR, then finance. Finance does not see the category or notes.
 - Finance submissions: one finance approver, or two different ones from Rp 100 million. The limit is in Settings.
 - Project budgets: the project approver, then finance. Only teams marked "Adds projects and budgets" can create them.
+- Business trips: HR, then finance. A finance admin settles the real costs against the advance.
+- Payroll: a payroll admin prepares it, and a different person with the payroll role approves it. Nobody else sees salaries, not even a finance or settings admin. A settings admin can hand out the payroll role, and that is recorded in the activity log.
 - Only a finance admin can mark something paid.
 
 ## Code

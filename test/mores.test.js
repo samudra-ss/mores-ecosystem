@@ -90,12 +90,17 @@ test('Google adapter: reads the Mores sheets, never writes to them, and survives
   const user = (id, x) => Object.keys(Core.SCHEMA.users).map(k => ({ id, name: id.split('@')[0], team: 'consultant', active: 'true', access: JSON.stringify(Object.fromEntries(Core.MODULES.map(m => [m, x]))), prefs: '{}' }[k] ?? ''));
   own.users.push(user('ana@co.example', 'user'), user('boss@co.example', 'admin'));
   const mine = { getSheetByName: n => ({ getDataRange: () => ({ getValues: () => own[n] }), getMaxRows: () => 1000, getRange: (r, c) => ({ setValues: v => { own[n][r - 1] = v[0].map(x => String(x).replace(/^'/, '')); } }) }) };
-  const ctx = vm.createContext({ console: { log() {}, error() {} }, SpreadsheetApp: { openById: id => { if (id === 'OWN') return mine; if (gone) throw new Error('No permission'); return { getSheetByName: n => books[id][n] ? readOnly(books[id][n]) : null }; }, flush() {} }, PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k], getProperties: () => props }) },
-    Session: { getActiveUser: () => ({ getEmail: () => active }) }, LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) }, Utilities: { formatDate: () => '2026-12-23' }, HtmlService: {} });
+  const ctx = vm.createContext({ console: { log() {}, error() {} }, SpreadsheetApp: { openById: id => { if (id === 'OWN') return mine; if (gone) throw new Error('No permission'); return { getSheetByName: n => books[id][n] ? readOnly(books[id][n]) : null }; }, flush() {} }, PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k], getProperties: () => props, deleteProperty: k => { delete props[k]; } }) },
+    Session: { getActiveUser: () => ({ getEmail: () => active }) }, LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) }, Utilities: { formatDate: () => '2026-12-23' }, HtmlService: {} });
   vm.runInContext(['core.js', 'mores.js', 'Server.gs'].map(f => fs.readFileSync(__dirname + '/../src/' + f, 'utf8')).join('\n'), ctx);
   let v = ctx.api('view').view; assert.equal(v.requests[0].id, 'A/26/001'); assert.equal(v.mores.names['two@co.example'], 'Two'); assert.ok(!JSON.stringify(v).includes('Auth Token'));
   const made = ctx.api('saveProject', { code: 'STC25001TBD', status: 'Active', lead: active, members: [], start: '2026-01-01', end: '2026-12-31', value: 0, progress: 0 });
   assert.equal(made.ok, true, made.message); assert.equal(made.view.projects[0].money.waiting, 15e7); assert.equal(own.projects[1][0], 'STC25001TBD');
   active = 'boss@co.example'; assert.equal(ctx.api('view').view.requests.length, 0, 'an admin here is still a stranger to that request');
   gone = true; v = ctx.api('view').view; assert.equal(v.mores.problem, 'No permission'); assert.equal(ctx.api('submitFinance', {}).ok, false);
+  assert.throws(() => ctx.switchOver(), /not connected/, 'no switch while the old sheets cannot be read'); gone = false;
+  active = 'ana@co.example'; assert.throws(() => ctx.switchOver(), /settings admin/); assert.ok(props.MORES_FINANCE_SHEET);
+  active = 'boss@co.example'; ctx.switchOver(); assert.equal(props.MORES_FINANCE_SHEET, undefined); v = ctx.api('view').view; assert.equal(v.mores, undefined);
+  const paid = ctx.api('savePayroll', { period: '2026-12', text: 'Person\tPay\nana@co.example\t1000000' }); assert.equal(paid.ok, false, 'payroll needs its own role');
+  assert.equal(ctx.api('saveTask', { title: 'First task', projectId: '', assignee: active }).ok, true); assert.equal(ctx.api('view').view.tasks[0].title, 'First task');
 });

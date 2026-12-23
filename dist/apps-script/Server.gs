@@ -12,16 +12,39 @@ function setup() {
   if (props.getProperty('DB_ID')) throw new Error('Already set up.');
   var email = Session.getEffectiveUser().getEmail().toLowerCase();
   var ss = SpreadsheetApp.create('Mores_DB_Ecosystem');
-  Object.keys(Core.SCHEMA).forEach(function (name, i) {
-    var sheet = i === 0 ? ss.getSheets()[0].setName(name) : ss.insertSheet(name);
-    var cols = Object.keys(Core.SCHEMA[name]);
-    sheet.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold');
-    sheet.setFrozenRows(1);
-  });
+  Object.keys(Core.SCHEMA).forEach(function (name, i) { addTable_(name, i === 0 ? ss.getSheets()[0].setName(name) : ss.insertSheet(name)); });
   var admin = Core.firstAdmin(email, email.split('@')[0], clock_().today);
   saveRows_(ss, { users: { ids: [], rows: [admin] } }, [['users', admin]]);
   props.setProperty('DB_ID', ss.getId());
   console.log('Ready. Database: ' + ss.getUrl());
+}
+
+function addTable_(name, sheet) {
+  var cols = Object.keys(Core.SCHEMA[name]);
+  sheet.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold');
+  sheet.setFrozenRows(1);
+  return sheet;
+}
+
+/**
+ * Run once from the editor on the day the old Mores App is retired. Keeps each project's spending total,
+ * then disconnects the old sheets so this app takes its own requests. It never changes the old sheets.
+ * Ends in an underscore-free name only because the editor hides private functions, so it checks who runs it.
+ */
+function switchOver() {
+  var props = PropertiesService.getScriptProperties(), lock = LockService.getScriptLock();
+  if (!props.getProperty('MORES_FINANCE_SHEET')) throw new Error('The old sheets are not connected.');
+  lock.waitLock(20000);
+  try {
+    var ss = SpreadsheetApp.openById(props.getProperty('DB_ID')), store = load_(ss), db = store.db;
+    db.mores = mores_();
+    var open = (db.mores.requests || []).filter(function (r) { return r.status === 'Pending'; }).length;
+    var result = Core.handle(db, Session.getActiveUser().getEmail(), 'switchOver', {}, clock_());
+    if (!result.ok) throw new Error(result.message);
+    saveRows_(ss, store.index, db.dirty); SpreadsheetApp.flush();
+    props.deleteProperty('MORES_FINANCE_SHEET');
+    console.log('Done. This app now runs on its own. ' + open + ' finance submissions were still pending in the old app: finish them there.');
+  } finally { lock.releaseLock(); }
 }
 
 function doGet() {
@@ -87,7 +110,7 @@ function load_(ss) {
   var db = {}, index = {};
   Object.keys(Core.SCHEMA).forEach(function (name) {
     var schema = Core.SCHEMA[name], cols = Object.keys(schema);
-    var values = ss.getSheetByName(name).getDataRange().getValues().slice(1);
+    var values = (ss.getSheetByName(name) || addTable_(name, ss.insertSheet(name))).getDataRange().getValues().slice(1);
     index[name] = { ids: values.map(function (v) { return String(v[0]); }) };
     db[name] = values.filter(function (v) { return v[0] !== ''; }).map(function (v) {
       var row = {};

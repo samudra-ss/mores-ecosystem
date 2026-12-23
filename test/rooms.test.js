@@ -1,0 +1,83 @@
+const test = require('node:test'), assert = require('node:assert/strict');
+const Core = require('../src/core.js'); global.Core = Core; const Mores = require('../src/mores.js'); global.Mores = Mores; const Demo = require('../src/demo.js');
+const T = '2026-06-15', em = k => k + '@demo.example', at = d => ({ now: d + 'T04:00:00.000Z', today: d });
+const fresh = () => Demo.build(T), run = (db, who, a, p, d) => Core.handle(db, em(who), a, p, at(d || T));
+const ok = (db, who, a, p, d) => { const r = run(db, who, a, p, d); assert.equal(r.ok, true, r.message); return r; };
+const no = (db, who, a, p, re, d) => { const b = JSON.stringify({ ...db, dirty: 0 }), r = run(db, who, a, p, d); assert.equal(r.ok, false, 'should be refused'); assert.match(r.message, re); assert.equal(JSON.stringify({ ...db, dirty: 0 }), b, 'a refusal changes nothing'); };
+const view = (db, who, d) => ok(db, who, 'view', {}, d).view;
+const L = (...n) => n.map(a => ({ category: 'Transport', item: 'x', amount: a }));
+
+test('trip: HR, finance, advance, real costs, settlement, and the project pays the real cost', () => {
+  const db = fresh(), pid = db.projects[0].id, before = view(db, 'laras').projects.find(p => p.id === pid).money.spent;
+  const t = { title: 'Solo', category: 'Advance before the trip', start: '2026-06-20', end: '2026-06-22', projectId: pid, lines: L(3e6, 1e6) };
+  no(db, 'laras', 'submitTrip', { ...t, start: '2026-06-01' }, /before you travel/); no(db, 'laras', 'submitTrip', { ...t, lines: [] }, /lines/); no(db, 'intan', 'submitTrip', t, /project you are on/);
+  const id = ok(db, 'laras', 'submitTrip', t).id;
+  no(db, 'bima', 'decide', { id, approve: true }, /not waiting/); ok(db, 'sekar', 'decide', { id, approve: true }); ok(db, 'bima', 'decide', { id, approve: true });
+  no(db, 'laras', 'fileTripCosts', { id, lines: L(1), link: 'https://a.b/c' }, /advance is paid/, '2026-06-23');
+  ok(db, 'bima', 'markPaid', { id }); no(db, 'laras', 'fileTripCosts', { id, lines: L(1), link: 'https://a.b/c' }, /started/);
+  no(db, 'tiara', 'fileTripCosts', { id, lines: L(1), link: 'https://a.b/c' }, /filed/, '2026-06-23');
+  const D = '2026-06-23'; ok(db, 'laras', 'fileTripCosts', { id, lines: L(5e6), link: 'https://a.b/c' }, D);
+  no(db, 'laras', 'settleTrip', { id, approve: true }, /never their own/, D); no(db, 'galih', 'settleTrip', { id, approve: true }, /finance admin/, D);
+  no(db, 'bima', 'settleTrip', { id, approve: false }, /reason/, D); ok(db, 'bima', 'settleTrip', { id, approve: false, note: 'Hotel bill missing' }, D);
+  ok(db, 'laras', 'fileTripCosts', { id, lines: L(35e5), link: 'https://a.b/c' }, D); ok(db, 'bima', 'settleTrip', { id, approve: true }, D);
+  assert.equal(view(db, 'laras', D).projects.find(p => p.id === pid).money.spent, before + 35e5);
+  no(db, 'bima', 'settleTrip', { id, approve: true }, /settle/, D);
+});
+test('trip claimed afterwards is paid at settlement, never as an advance', () => {
+  const db = fresh(), id = ok(db, 'tiara', 'submitTrip', { title: 'Bogor', category: 'Claim after the trip', start: T, end: T, projectId: '', lines: L(5e5) }).id;
+  ok(db, 'sekar', 'decide', { id, approve: true }); ok(db, 'bima', 'decide', { id, approve: true }); no(db, 'bima', 'markPaid', { id }, /paid/);
+  ok(db, 'tiara', 'fileTripCosts', { id, lines: L(6e5), link: 'https://a.b/c' }); ok(db, 'bima', 'settleTrip', { id, approve: true }); assert.equal(Core.find(db.requests, id).status, 'Paid');
+});
+const TABLE = 'Person\tBasic salary\tBPJS\tPPh 21\nlaras@demo.example\tRp 18.500.000\t-555.000\t(925.000)\narga@demo.example\t10,500,000\t\t-';
+test('payroll: two people, and nothing leaks before or beyond', () => {
+  const db = fresh(), id = 'PAY-2026-07';
+  for (const w of ['bima', 'galih', 'laras', 'raka']) no(db, w, 'savePayroll', { period: '2026-07', text: TABLE }, /payroll admin/);
+  ok(db, 'sekar', 'savePayroll', { period: '2026-07', text: TABLE });
+  const r = view(db, 'sekar').payruns.find(x => x.id === id); assert.equal(r.slips[0].net, 17020000); assert.equal(r.slips[1].net, 10500000); assert.equal(r.total, 27520000);
+  no(db, 'sekar', 'payPayroll', { id }, /approved payroll/); ok(db, 'sekar', 'sendPayroll', { id });
+  no(db, 'sekar', 'decidePayroll', { id, approve: true }, /prepared it/); no(db, 'bima', 'decidePayroll', { id, approve: true }, /not waiting for you/); no(db, 'sekar', 'savePayroll', { period: '2026-07', text: TABLE }, /no longer change/);
+  assert.equal(view(db, 'laras').payslips.some(s => s.period === '2026-07'), false);
+  ok(db, 'raka', 'decidePayroll', { id, approve: true }); no(db, 'raka', 'payPayroll', { id }, /payroll admin/); ok(db, 'sekar', 'payPayroll', { id });
+  assert.equal(view(db, 'laras').payslips[0].net, 17020000);
+  for (const w of ['bima', 'galih', 'laras', 'arga', 'yoga']) { const v = view(db, w), s = JSON.stringify(v); assert.equal(v.payruns, undefined, w); assert.ok(v.payslips.every(x => db.payslips.find(y => y.id === x.id).who === em(w))); if (w !== 'laras') assert.ok(!s.includes('17020000') && !s.includes('18500000'), w + ' sees a salary'); }
+  assert.ok(!JSON.stringify(db.audit).includes('17020000'));
+});
+test('payroll: bad tables are refused, a shorter list leaves nobody behind, a lone preparer is stopped', () => {
+  const db = fresh(), s = (t, re) => no(db, 'sekar', 'savePayroll', { period: '2026-08', text: t }, re), H = 'Person\tPay\n';
+  s(H, /at least one/); s(H + 'ghost@demo.example\t1', /not in the people list/); s(H + 'laras@demo.example\t1.500.000,50', /whole rupiah/); s(H + 'laras@demo.example\t1500000.5', /whole rupiah/); s(H + 'laras@demo.example\tabc', /whole rupiah/);
+  s(H + 'laras@demo.example\t1\nlaras@demo.example\t2', /twice/); s(H + 'laras@demo.example\t-5', /below zero/); s('Person,Pay\nlaras@demo.example,1,500', /more cells/); s('Person\tPay\tpay\nx\t1\t1', /Two columns/); s('Person\tProject\tPay\nAhli\tNOPE\t1', /does not exist/);
+  no(db, 'sekar', 'savePayroll', { period: '2026-13', text: TABLE }, /month/);
+  ok(db, 'sekar', 'savePayroll', { period: '2026-08', text: TABLE }); ok(db, 'sekar', 'savePayroll', { period: '2026-08', text: H + 'arga@demo.example\t5' });
+  assert.deepEqual(view(db, 'sekar').payruns.find(r => r.id === 'PAY-2026-08').slips.map(x => [x.who, x.net]), [[em('arga'), 5]]);
+  Core.find(db.users, em('raka')).access.payroll = 'user'; no(db, 'sekar', 'sendPayroll', { id: 'PAY-2026-08' }, /second person/);
+});
+test('project fees reach the project as one total, without names', () => {
+  const db = fresh(), pid = db.projects[1].id, was = view(db, 'galih').projects.find(p => p.id === pid).money.spent;
+  ok(db, 'sekar', 'savePayroll', { period: '2026-07', text: 'Person\tProject\tFee\nSari Ahli\t' + pid + '\t5000000\nBudi Ahli\t' + pid + '\t3000000' }); ok(db, 'sekar', 'sendPayroll', { id: 'PAY-2026-07' });
+  assert.equal(view(db, 'galih').projects.find(p => p.id === pid).money.spent, was); ok(db, 'raka', 'decidePayroll', { id: 'PAY-2026-07', approve: true });
+  const v = view(db, 'galih'); assert.equal(v.projects.find(p => p.id === pid).money.spent, was + 8e6); assert.ok(!JSON.stringify(v).includes('Sari Ahli'));
+});
+test('tasks stay inside their project', () => {
+  const db = fresh(), pid = db.projects[0].id, t = { title: 'New', projectId: pid, assignee: em('nadine'), due: '', detail: '' };
+  no(db, 'arga', 'saveTask', t, /project you are on/); no(db, 'laras', 'saveTask', { ...t, assignee: em('arga') }, /not on that project/); ok(db, 'laras', 'saveTask', t);
+  const id = db.tasks.at(-1).id; assert.equal(view(db, 'arga').tasks.some(x => x.id === id), false); no(db, 'arga', 'moveTask', { id, status: 'Done' }, /cannot move/); no(db, 'arga', 'commentTask', { id, text: 'hi' }, /cannot comment/);
+  no(db, 'yoga', 'moveTask', { id, status: 'Done' }, /cannot move/); ok(db, 'yoga', 'commentTask', { id, text: 'hi' }); ok(db, 'nadine', 'moveTask', { id, status: 'Done' }); no(db, 'nadine', 'moveTask', { id, status: 'Gone' }, /valid status/);
+  ok(db, 'intan', 'saveTask', { ...t, projectId: '', assignee: em('intan') }); assert.equal(view(db, 'raka').tasks.some(x => x.id === db.tasks.at(-1).id), false);
+});
+test('meetings: only the host sees the code, and checking in needs it on the day', () => {
+  const db = fresh(), p = { title: 'M', date: '2026-06-16', time: '09:00', place: '', projectId: '', invited: [em('arga'), em('yoga')] };
+  no(db, 'tiara', 'saveMeeting', { ...p, invited: [] }, /Invite/); no(db, 'tiara', 'saveMeeting', { ...p, time: '25:00' }, /start time/); no(db, 'tiara', 'saveMeeting', { ...p, date: '2026-06-01' }, /passed/); ok(db, 'tiara', 'saveMeeting', p);
+  const m = db.meetings.at(-1), id = m.id; assert.equal(view(db, 'arga').meetings.find(x => x.id === id).code, undefined); assert.equal(view(db, 'tiara').meetings.find(x => x.id === id).code, m.code); assert.equal(view(db, 'intan').meetings.some(x => x.id === id), false);
+  no(db, 'arga', 'checkIn', { id, code: m.code }, /on the day/); no(db, 'arga', 'checkIn', { id, code: '1' }, /not right/, '2026-06-16'); no(db, 'intan', 'checkIn', { id, code: m.code }, /not invited/, '2026-06-16'); ok(db, 'arga', 'checkIn', { id, code: m.code }, '2026-06-16');
+  no(db, 'arga', 'saveMinutes', { id, minutes: 'x' }, /host/, '2026-06-16'); ok(db, 'tiara', 'saveMinutes', { id, minutes: 'x', present: [em('arga'), em('intan')] }, '2026-06-16'); assert.deepEqual(m.present, [em('arga')]); no(db, 'tiara', 'cancelMeeting', { id }, /already has/);
+});
+test('assets: HR manages them, people see only their own and no prices', () => {
+  const db = fresh(), a = { name: 'Drone', category: 'Camera', status: 'In use', holder: em('arga'), value: 9e6 };
+  no(db, 'laras', 'saveAsset', a, /Only HR/); no(db, 'sekar', 'saveAsset', { ...a, holder: '' }, /who has it/); ok(db, 'sekar', 'saveAsset', a);
+  const v = view(db, 'arga').assets; assert.ok(v.length && v.every(x => x.holder === em('arga') && x.value === undefined)); ok(db, 'sekar', 'saveAsset', { ...a, id: db.assets.at(-1).id, status: 'In storage' }); assert.equal(db.assets.at(-1).holder, '');
+});
+test('switch-over keeps each project total and only a settings admin can do it', () => {
+  const db = Demo.front(T); db.mores = Mores.read(Demo.sheets(T)); const live = view(db, 'raka').projects.map(p => p.money.spent); assert.ok(live[0] > 0);
+  no(db, 'raka', 'savePayroll', { period: '2026-07', text: TABLE }, /Mores App/); no(db, 'bima', 'switchOver', {}, /settings admin/); ok(db, 'raka', 'switchOver'); delete db.mores;
+  db.requests = []; db.payruns = []; assert.deepEqual(view(db, 'raka').projects.map(p => p.money.spent), live); no(db, 'raka', 'switchOver', {}, /not connected/);
+});

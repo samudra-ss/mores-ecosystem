@@ -12,5 +12,5 @@ out('dist/apps-script/Mores.gs', mores);
 out('dist/apps-script/Server.gs', read('src/Server.gs'));
 out('dist/apps-script/appsscript.json', read('src/appsscript.json'));
 out('dist/apps-script/Index.html', page([core, app]));
-const about = 'Clickable demo of an employee web app with invented people and amounts. Pick a person to enter as an admin, an approver or a user, then try finance submissions, projects, budgets, off days, medical claims, reports and settings. Dark dashboard with pastel cards, a people table or profile cards, filters and status labels.';
-out('dist/demo/index.html', page([core, mores, read('src/demo.js'), read('src/mock.js'), app]).replace('<title>MORES Ecosystem</title>', '<title>MORES Ecosystem demo</title>\n<meta name="claude:search" content="' + about + '">'));
+const about = 'Clickable demo of an employee web app with invented people and amounts. Pick a person to enter as an admin, an approver or a user, then try finance submissions, projects, tasks, meetings, budgets, off days, medical claims, business trips, payroll, assets and settings. Dark dashboard with pastel cards, a people table or profile cards, filters and status labels.';
+out('dist/demo/index.html', page([core, read('src/demo.js'), read('src/mock.js'), app]).replace('<title>MORES Ecosystem</title>', '<title>MORES Ecosystem demo</title>\n<meta name="claude:search" content="' + about + '">'));

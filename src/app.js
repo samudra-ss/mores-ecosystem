@@ -14,8 +14,9 @@
   function when(iso) { return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
   function span(a, b) { return a === b ? day(a) : day(a) + ' to ' + day(b); }
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function month(p) { return new Date(p + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }); }
   function pct(a, b) { return b > 0 ? Math.max(0, Math.min(100, a / b * 100)) : 0; }
-  function lab(m) { return { hr: 'Human Resource', finance: 'The Financier', project: 'The Project', report: 'The Report', settings: 'Settings' }[m]; }
+  function lab(m) { return { hr: 'Human Resource', finance: 'The Financier', project: 'The Project', report: 'The Report', settings: 'Settings', payroll: 'Payroll' }[m]; }
   function roleName(r) { return { user: 'User', approval: 'Approval', admin: 'Admin' }[r]; }
   var I = { ext: 'M8 5h11v11M19 5 6 18', dashboard: 'M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z', hr: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 7M18 15c3 .6 4 2.800 4 6', finance: 'M3 7h18v12H3zM3 11h18M7 15h4', project: 'M3 6h7l2 3h9v11H3z', report: 'M5 3h10l4 4v14H5zM9 17v-4M12 17v-7M15 17v-2', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', plus: 'M12 5v14M5 12h14', list: 'M4 6h16M4 12h16M4 18h16', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', x: 'M6 6l12 12M18 6L6 18', down: 'M12 4v11M7 11l5 5 5-5M5 20h14', back: 'M15 5l-7 7 7 7', out: 'M14 4h5v16h-5M4 12h11M11 8l4 4-4 4' };
   function icon(n) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="' + I[n] + '"/></svg>'; }
@@ -29,7 +30,7 @@
   function cluster(ids, max) { max = max || 4; return '<span class="cluster">' + ids.slice(0, max).map(function (i) { return av(person(i), 'sm'); }).join('') + (ids.length > max ? '<span class="av sm more">+' + (ids.length - max) + '</span>' : '') + '</span>'; }
 
   // ---------- small parts ----------
-  var PILL = { Pending: 'wait', Approved: 'ok', Rejected: 'bad', Paid: 'paid', Cancelled: 'off', Working: 'ok', 'On leave': 'wait', Inactive: 'off', Active: 'ok', Planning: 'paid', 'On hold': 'wait', Closed: 'off', Planned: 'off', Invoiced: 'wait' };
+  var PILL = { Pending: 'wait', Approved: 'ok', Rejected: 'bad', Paid: 'paid', Cancelled: 'off', Working: 'ok', 'On leave': 'wait', Inactive: 'off', Active: 'ok', Planning: 'paid', 'On hold': 'wait', Closed: 'off', Planned: 'off', Invoiced: 'wait', Draft: 'off', Waiting: 'wait', 'In use': 'ok', 'In storage': 'off', 'In repair': 'wait', Retired: 'off', 'To do': 'off', Doing: 'paid', Review: 'wait', Done: 'ok' };
   function pill(s) { return '<span class="pill p-' + (PILL[s] || 'off') + '">' + esc(s) + '</span>'; }
   function bar(used, total, held) { var u = pct(used, total), h = Math.min(100 - u, pct(held || 0, total)); return '<div class="bar"><i class="' + (used > total ? 'over' : '') + '" style="width:' + u + '%"></i>' + (h ? '<i class="held" style="width:' + h + '%"></i>' : '') + '</div>'; }
   function btn(a, label, c, v, ic) { return '<button type="button" class="btn ' + (c || '') + '" data-a="' + a + '" data-v="' + esc(v || '') + '">' + (ic ? icon(ic) : '') + esc(label) + '</button>'; }
@@ -54,16 +55,16 @@
   function reqTable(list, none, owner) {
     var heads = ['Request'].concat(owner ? ['From'] : [], ['Date', '#Size', 'Status']);
     return table(heads, list.map(function (r) {
-      return { a: 'req', v: r.id, c: ['<button type="button" class="link" data-a="req" data-v="' + esc(r.id) + '">' + esc(r.title) + '</button><div class="small mute">' + esc(r.id) + (r.projectName ? ', ' + esc(r.projectName) : '') + '</div>'].concat(owner ? [esc(person(r.owner).name)] : [], [r.type === 'leave' ? span(r.start, r.end) : day(r.start), size(r), pill(r.status)]) };
+      return { a: 'req', v: r.id, c: ['<button type="button" class="link" data-a="req" data-v="' + esc(r.id) + '">' + esc(r.title) + '</button><div class="small mute">' + esc(r.id) + (r.projectName ? ', ' + esc(r.projectName) : '') + '</div>'].concat(owner ? [esc(person(r.owner).name)] : [], [r.type === 'leave' || r.type === 'trip' ? span(r.start, r.end) : day(r.start), size(r), pill(r.status)]) };
     }), none);
   }
   function reqLine(r) { return '<button type="button" class="line" data-a="req" data-v="' + esc(r.id) + '">' + av(person(r.owner)) + '<span class="grow"><strong>' + esc(r.title) + '</strong><span class="small mute">' + esc(r.owner === V.me.id ? day(r.createdAt) : person(r.owner).name) + (r.projectName ? ', ' + esc(r.projectName) : '') + '</span></span><span class="num"><strong>' + size(r) + '</strong>' + pill(r.status) + '</span></button>'; }
 
   // ---------- pages ----------
   var TABS = {
-    hr: function () { return V.mores ? [['apps', 'Services'], ['people', 'People']] : [['leave', 'Off days'], ['medical', 'Medical reimbursement'], ['people', 'People']].concat(V.me.access.hr !== 'user' ? [['queue', 'Approvals', queue('hr').length], ['all', 'All HR requests']] : []); },
-    finance: function () { return V.mores ? [['mine', 'My submissions']].concat(V.mores.approver || V.me.access.finance !== 'user' ? [['queue', 'Approvals', queue('finance').length]] : [], V.mores.approver || V.mores.finance || V.me.access.finance !== 'user' ? [['all', V.mores.finance ? 'All submissions' : 'All I can see']] : []) : [['mine', 'My submissions']].concat(V.me.access.finance !== 'user' ? [['queue', 'Approvals', queue('finance').length], ['all', 'All submissions']] : [], V.me.access.finance === 'admin' ? [['pay', 'To pay', V.requests.filter(function (r) { return r.canPay; }).length]] : []); },
-    project: function () { return S.project ? [['overview', 'Overview'], ['budget', 'Budget'], ['spending', 'Spending'], ['billing', 'Billing']] : [['list', 'Projects']].concat(V.mores && V.mores.projects ? [['setup', 'Not set up yet', V.mores.projects.length]] : [], V.me.access.project !== 'user' ? [['queue', 'Budget approvals', queue('project').length]] : []); },
+    hr: function () { return V.mores ? [['apps', 'Services'], ['people', 'People']] : [['leave', 'Off days'], ['medical', 'Medical reimbursement'], ['trips', 'Business trips'], ['payslips', 'Payslips'], ['assets', 'Assets'], ['people', 'People']].concat(V.me.access.hr !== 'user' ? [['queue', 'Approvals', queue('hr').length], ['all', 'All HR requests']] : []); },
+    finance: function () { return V.mores ? [['mine', 'My submissions']].concat(V.mores.approver || V.me.access.finance !== 'user' ? [['queue', 'Approvals', queue('finance').length]] : [], V.mores.approver || V.mores.finance || V.me.access.finance !== 'user' ? [['all', V.mores.finance ? 'All submissions' : 'All I can see']] : []) : [['mine', 'My submissions']].concat(V.me.access.finance !== 'user' ? [['queue', 'Approvals', queue('finance').length], ['all', 'All submissions']] : [], V.me.access.finance === 'admin' ? [['pay', 'To pay', V.requests.filter(function (r) { return r.canPay || r.canSettle; }).length]] : [], V.payruns ? [['payroll', 'Payroll', V.payruns.filter(function (r) { return r.canDecide; }).length]] : []); },
+    project: function () { return S.project ? [['overview', 'Overview']].concat(V.mores ? [] : [['tasks', 'Tasks']], [['budget', 'Budget'], ['spending', 'Spending'], ['billing', 'Billing']]) : [['list', 'Projects']].concat(V.mores ? [] : [['tasks', 'Tasks'], ['agenda', 'Agenda']], V.mores && V.mores.projects ? [['setup', 'Not set up yet', V.mores.projects.length]] : [], V.me.access.project !== 'user' ? [['queue', 'Budget approvals', queue('project').length]] : []); },
     report: function () { return [['me', 'My report']].concat(V.me.can.seeCompany ? [['company', 'Company']] : []); },
     settings: function () { return [['look', 'Appearance']].concat(V.me.access.settings === 'admin' ? [['roles', 'People and roles'], ['teams', 'Teams']] : [], (!V.mores && (V.me.access.hr === 'admin' || V.me.access.finance === 'admin')) || V.me.access.settings === 'admin' ? [['rules', 'Rules']] : [], V.audit ? [['log', 'Activity log']] : []); }
   };
@@ -81,7 +82,7 @@
         (canApprove() ? metric('peach', 'queue', 'Waiting for you', q.length, q.length ? 'Oldest from ' + day(q[q.length - 1].createdAt) : 'All caught up', '') : metric('peach', 'report/me', 'Requests in progress', open.length, open.length ? 'Latest sent ' + day(open[0].createdAt) : 'Nothing waiting', '')) +
         metric('sky', 'project/list', 'Your projects', act.length, 'With ' + plural(mates.length, 'teammate'), '<div style="margin-top:.5rem">' + cluster(mates, 5) + '</div>') + '</div>' +
         '<div class="two"><section class="panel"><div class="row between"><h2>' + (q.length ? 'Waiting for your approval' : 'Your latest requests') + '</h2></div>' + ((q.length ? q : mine()).slice(0, 5).map(reqLine).join('') || empty('Nothing filed yet. Use New request to start.')) + '</section>' +
-        '<section class="panel"><div class="row between"><h2>Teams</h2><span class="mute small">' + plural(active.length, 'person').replace('persons', 'people') + '</span></div>' + teams(active) + '</section></div>' +
+        '<section class="panel"><div class="row between"><h2>Teams</h2><span class="mute small">' + plural(active.length, 'person').replace('persons', 'people') + '</span></div>' + teams(active) + '</section></div>' + (V.mores ? '' : myDay()) +
         '<section class="panel">' + people() + '</section></div>';
     },
 
@@ -100,16 +101,35 @@
       return '<div class="two"><section class="panel"><div class="row between"><h2>My claims</h2>' + btn('medical', 'New claim', 'main sm', '', 'plus') + '</div>' + reqTable(mine('medical'), 'No claims this year.') + '<p class="small mute" style="margin-top:.75rem">HR checks the claim first, then finance. Finance sees the amount and receipt, not your notes.</p></section>' +
         '<section class="metric mint"><span class="lab">Medical allowance left</span><b>' + rp(l.left) + '</b><span class="sub">' + rp(l.used) + ' used, ' + rp(l.held) + ' waiting, ' + rp(l.quota) + ' in total</span>' + bar(l.used, l.quota, l.held) + '</section></div>';
     },
+    'hr/trips': function () {
+      return '<section class="panel"><div class="row between"><h2>My business trips</h2>' + btn('trip', 'Plan a trip', 'main sm', '', 'plus') + '</div>' + reqTable(mine('trip'), 'No trips planned yet.') + '<p class="small mute" style="margin-top:.75rem">HR approves the trip, then finance approves the money. After you travel, open the trip and file the real costs.</p></section>';
+    },
+    'hr/payslips': function () {
+      var l = V.payslips;
+      return '<div class="' + (l.length ? 'two' : '') + '"><section class="panel"><div class="row"><h2>My payslips</h2></div>' + table(['Month', 'Paid', '#Take-home', ''], l.map(function (x) { return { a: 'slip', v: x.id, c: ['<strong>' + month(x.period) + '</strong>', day(x.paidAt, 1), rp(x.net), btn('slip', 'Open', 'sm', x.id)] }; }), 'Your payslips appear here once payroll is paid.') + '</section>' +
+        (l.length ? '<section class="metric mint"><span class="lab">Latest take-home</span><b>' + rp(l[0].net) + '</b><span class="sub">' + month(l[0].period) + '. Only you and the payroll team can see this.</span></section>' : '') + '</div>';
+    },
+    'hr/assets': function () {
+      var all = V.me.access.hr !== 'user', row = function (a) { return { c: ['<strong>' + esc(a.name) + '</strong><div class="small mute">' + esc(a.id + (a.serial ? ', ' + a.serial : '')) + '</div>', esc(a.category), a.holder ? esc(person(a.holder).name) : '<span class="mute">Nobody</span>', pill(a.status)].concat(all ? [btn('asset', 'Edit', 'sm', a.id)] : []) }; }, heads = ['Asset', 'Type', 'With', 'Status'].concat(all ? [''] : []);
+      return '<section class="panel"><div class="row between"><h2>' + (all ? 'Company assets' : 'Assets you hold') + '</h2>' + (all ? btn('asset', 'Add asset', 'main sm', '', 'plus') : '') + '</div>' + table(heads, V.assets.map(row), all ? 'No assets registered yet.' : 'You hold no company assets.') + (all ? '' : '<p class="small mute" style="margin-top:.75rem">Something missing or wrong? Tell HR.</p>') + '</section>';
+    },
     'hr/people': function () { return '<section class="panel">' + people() + '</section>'; },
     'hr/queue': function () { return qPanel('hr', 'HR requests waiting for you'); },
-    'hr/all': function () { return allPanel(['leave', 'medical']); },
+    'hr/all': function () { return allPanel(['leave', 'medical', 'trip']); },
 
     'finance/mine': function () { return '<section class="panel"><div class="row between"><h2>My submissions</h2>' + (V.mores ? outBtn('finance', 'New submission', 'main sm') : btn('finance', 'New submission', 'main sm', '', 'plus')) + '</div>' + reqTable(mine('finance'), 'No submissions yet.') + '</section>'; },
     'finance/queue': function () { return '<div class="stackv"><p class="mute">' + (V.mores ? 'Finance submissions are signed in the Mores finance app. Project budgets are decided here.' : 'From ' + rp(V.rules.dualApprovalFrom) + ' and up, a submission needs two different approvers.') + '</p>' + qPanel('finance', 'Submissions waiting for you') + '</div>'; },
-    'finance/all': function () { return allPanel(['finance', 'medical', 'budget']); },
+    'finance/all': function () { return allPanel(['finance', 'medical', 'budget', 'trip']); },
     'finance/pay': function () {
       var l = V.requests.filter(function (r) { return r.canPay; }), t = l.reduce(function (n, r) { return n + r.amount; }, 0);
-      return '<section class="panel"><div class="row between"><h2>Approved, not yet paid</h2><strong>' + rp(t) + '</strong></div>' + table(['Request', 'From', 'Needed by', '#Amount', ''], l.map(function (r) { return { c: ['<button type="button" class="link" data-a="req" data-v="' + esc(r.id) + '">' + esc(r.title) + '</button><div class="small mute">' + esc(r.id) + '</div>', esc(person(r.owner).name), day(r.start), rp(r.amount), btn('paid', 'Mark paid', 'sm', r.id)] }; }), 'Nothing to pay.') + '</section>';
+      var back = V.requests.filter(function (r) { return r.canSettle; });
+      return '<div class="stackv">' + (back.length ? '<section class="panel"><div class="row"><h2>Trips back with real costs</h2></div>' + table(['Trip', 'From', '#Estimate', '#Real cost', ''], back.map(function (r) { return { c: ['<strong>' + esc(r.title) + '</strong><div class="small mute">' + esc(r.id) + '</div>', esc(person(r.owner).name), rp(r.amount), rp(r.settle.amount), btn('req', 'Review', 'sm', r.id)] }; }), '') + '</section>' : '') + '<section class="panel"><div class="row between"><h2>Approved, not yet paid</h2><strong>' + rp(t) + '</strong></div>' + table(['Request', 'From', 'Needed by', '#Amount', ''], l.map(function (r) { return { c: ['<button type="button" class="link" data-a="req" data-v="' + esc(r.id) + '">' + esc(r.title) + '</button><div class="small mute">' + esc(r.id) + '</div>', esc(person(r.owner).name), day(r.start), rp(r.amount), btn('paid', 'Mark paid', 'sm', r.id)] }; }), 'Nothing to pay.') + '</section></div>';
+    },
+    'finance/payroll': function () {
+      if (!V.payruns) return hidden();
+      var edit = V.me.access.payroll === 'admin';
+      return '<section class="panel"><div class="row between"><h2>Payroll</h2>' + (edit ? btn('payroll', 'Prepare a month', 'main sm', '', 'plus') : '') + '</div>' + table(['Month', '#People', '#Total', 'Prepared by', 'Status', ''], V.payruns.map(function (x) { return { c: ['<strong>' + month(x.period) + '</strong>', x.slips.length, rp(x.total), esc(person(x.by).name), pill(x.status), btn('run', x.canDecide ? 'Review' : 'Open', x.canDecide ? 'main sm' : 'sm', x.id)] }; }), 'No payroll yet.') +
+        '<p class="small mute" style="margin-top:.75rem">One person prepares it and a different person approves it. Employees see their own payslip once it is paid. This app does not work out PPh 21 or BPJS: paste the final figures.</p></section>';
     },
 
     'project/list': function () {
@@ -119,6 +139,19 @@
           (p.money ? '<span class="row between small"><span class="mute">Budget used</span><strong>' + (p.money.planned ? Math.round(p.money.spent / p.money.planned * 100) + '% of ' + rps(p.money.planned) : 'No budget yet') + '</strong></span>' : '') +
           '<span class="row between">' + cluster([p.lead].concat(p.members), 5) + '<span class="small mute">Ends ' + day(p.end, 1) + '</span></span></button>';
       }).join('') + '</div>';
+    },
+    'project/tasks': function () {
+      var here = V.tasks.filter(function (t) { return S.project ? t.projectId === S.project : !S.own || t.assignee === V.me.id; });
+      return '<div class="row between" style="margin-bottom:1rem">' + (S.project ? '<h2>' + plural(here.filter(function (t) { return t.status !== 'Done'; }).length, 'open task') + '</h2>' : '<div class="tabs" style="margin:0"><button type="button" data-a="own" data-v=""' + (S.own ? '' : ' aria-current="true"') + '>Everyone</button><button type="button" data-a="own" data-v="1"' + (S.own ? ' aria-current="true"' : '') + '>Mine</button></div>') + btn('task', 'Add task', 'main sm', 'new:' + S.project, 'plus') + '</div>' +
+        '<div class="board">' + V.lists.task.map(function (st, i) {
+          var l = here.filter(function (t) { return t.status === st; }).sort(function (a, b) { return (a.due || '9') < (b.due || '9') ? -1 : 1; }), more = l.length - 12;
+          if (st === 'Done') l.sort(function (a, b) { return a.updatedAt < b.updatedAt ? 1 : -1; });
+          return '<section class="col"><div class="row between"><h3>' + pill(st) + '</h3><span class="mute small">' + l.length + '</span></div>' + (l.slice(0, 12).map(function (t) { return taskCard(t, V.lists.task[i + 1]); }).join('') || '<p class="mute small">Nothing here.</p>') + (more > 0 ? '<p class="mute small">And ' + more + ' more.</p>' : '') + '</section>';
+        }).join('') + '</div>';
+    },
+    'project/agenda': function () {
+      var next = V.meetings.filter(function (m) { return m.date >= V.today && m.status === 'Planned'; }), old = V.meetings.filter(function (m) { return next.indexOf(m) < 0; }).reverse();
+      return '<div class="stackv"><section class="panel"><div class="row between"><h2>Coming up</h2>' + btn('meeting', 'Plan a meeting', 'main sm', '', 'plus') + '</div>' + (next.map(meetLine).join('') || empty('No meetings planned.')) + '</section>' + (old.length ? '<section class="panel"><div class="row"><h2>Earlier</h2></div>' + old.slice(0, 20).map(meetLine).join('') + '</section>' : '') + '</div>';
     },
     'project/setup': function () {
       return '<section class="panel"><div class="row"><h2>In the Mores project list, no team or budget here yet</h2></div>' + table(['Project', 'Client', 'Desk', 'Status', ''], (V.mores.projects || []).map(function (p) { return { c: ['<strong>' + esc(p.name) + '</strong><div class="small mute">' + esc(p.id) + '</div>', esc(p.client), esc(p.desk), esc(p.status), btn('editProject', 'Set up', 'sm', 'new:' + p.id)] }; }), 'Every open project is set up.') + '</section>';
@@ -167,10 +200,10 @@
       return '<section class="panel stackv"><h2>Theme</h2>' + r('theme', [['dark', 'Dark'], ['light', 'Normal']]) + '<h2>Font size</h2>' + r('size', [['small', 'Small', 14], ['normal', 'Normal', 16], ['large', 'Large', 18], ['xlarge', 'Extra large', 20]]) + '<p class="mute small">Saved to your account, so it follows you to any computer.</p></section>';
     },
     'settings/roles': function () {
-      var who = { hr: ['File own leave and claims', 'Decide everyone’s leave and claims', 'Also set allowances and holidays'], finance: ['Submit and follow own requests', 'Decide submissions, claims and budgets', 'Also mark things paid and set the two-approver limit'], project: ['See own projects', 'See all projects, decide budgets', 'Same as approval'], report: ['Own report', 'Company report', 'Also download the company report'], settings: ['Theme and font size', 'Also read the activity log', 'People, roles, teams and rules'] };
+      var who = { hr: ['File own leave, claims and trips', 'Decide everyone’s requests, manage assets', 'Also set allowances and holidays'], payroll: ['Own payslips only', 'See salaries and approve payroll', 'Also prepare payroll and mark it paid'], finance: ['Submit and follow own requests', 'Decide submissions, claims and budgets', 'Also mark things paid, settle trips and set the two-approver limit'], project: ['See own projects', 'See all projects, decide budgets', 'Same as approval'], report: ['Own report', 'Company report', 'Also download the company report'], settings: ['Theme and font size', 'Also read the activity log', 'People, roles, teams and rules'] };
       if (V.mores) { who.hr = ['Opens in the Mores App', 'Opens in the Mores App', 'Opens in the Mores App']; who.finance = ['See own submissions', 'Also decide project budgets', 'Same as approval']; who.report = ['Own report', 'Company report', 'Also download the company report']; }
-      return '<div class="stackv"><section class="panel"><div class="row between"><h2>Role for each menu</h2><div class="row">' + (V.mores && V.mores.toImport ? btn('importPeople', 'Add ' + V.mores.toImport + ' from Mores', 'sm') : '') + btn('user', 'Add person', 'main sm', '', 'plus') + '</div></div>' + table(['Person', 'Team'].concat(V.lists.modules.map(lab), ['']), V.people.map(function (u) { return { c: ['<strong>' + esc(u.name) + '</strong><div class="small mute">' + esc(u.id) + (u.active ? '' : ', inactive') + '</div>', esc(teamName(u.team))].concat(V.lists.modules.map(function (m) { var r = u.access[m]; return r === 'user' ? '<span class="mute">User</span>' : '<strong class="' + (r === 'admin' ? 'p-paid' : 'p-wait') + '">' + roleName(r) + '</strong>'; }), [btn('user', 'Edit', 'sm', u.id)]) }; }), '') + '</section>' +
-        '<section class="panel"><div class="row"><h2>What each role can do</h2></div>' + (V.mores ? '<p class="mute">Who signs or sees finance submissions is still set in the Mores finance settings. Roles here cannot widen it.</p>' : '') + table(['Menu', 'User', 'Approval', 'Admin'], V.lists.modules.map(function (m) { return { c: ['<strong>' + lab(m) + '</strong>'].concat(who[m]) }; }), '') + '</section></div>';
+      return '<div class="stackv"><section class="panel"><div class="row between"><h2>Role for each menu</h2><div class="row">' + (V.mores && V.mores.toImport ? btn('importPeople', 'Add ' + V.mores.toImport + ' from Mores', 'sm') : '') + btn('user', 'Add person', 'main sm', '', 'plus') + '</div></div>' + table(['Person', 'Team'].concat(V.lists.items.map(lab), ['']), V.people.map(function (u) { return { c: ['<strong>' + esc(u.name) + '</strong><div class="small mute">' + esc(u.id) + (u.active ? '' : ', inactive') + '</div>', esc(teamName(u.team))].concat(V.lists.items.map(function (m) { var r = u.access[m] || 'user'; return r === 'user' ? '<span class="mute">User</span>' : '<strong class="' + (r === 'admin' ? 'p-paid' : 'p-wait') + '">' + roleName(r) + '</strong>'; }), [btn('user', 'Edit', 'sm', u.id)]) }; }), '') + '</section>' +
+        '<section class="panel"><div class="row"><h2>What each role can do</h2></div>' + (V.mores ? '<p class="mute">Who signs or sees finance submissions is still set in the Mores finance settings. Roles here cannot widen it.</p>' : '') + table(['Menu', 'User', 'Approval', 'Admin'], V.lists.items.map(function (m) { return { c: ['<strong>' + lab(m) + '</strong>'].concat(who[m]) }; }), '') + '</section></div>';
     },
     'settings/teams': function () {
       return '<section class="panel"><form data-f="teams" class="stackv"><div class="row between"><h2>Teams</h2></div>' + V.teams.concat({ id: '', name: '' }).map(function (t, i) { var n = V.people.filter(function (p) { return p.team === t.id; }).length; return '<div class="row" data-team="' + esc(t.id) + '"><span class="key k' + Math.min(i, 5) + '"></span><input class="grow" style="flex:1 1 12rem" aria-label="Team name" placeholder="Add a team" value="' + esc(t.name) + '"><label class="check"><input type="checkbox"' + (t.runsProjects ? ' checked' : '') + '> Adds projects and budgets</label><span class="mute small" style="width:5.5rem">' + (t.id ? n + (n === 1 ? ' person' : ' people') : '') + '</span></div>'; }).join('') + '<p class="mute small">Clear a name to remove an empty team.</p><p class="err"></p><div><button class="btn main">Save teams</button></div></form></section>';
@@ -183,6 +216,23 @@
     },
     'settings/log': function () { return V.audit ? '<section class="panel"><div class="row"><h2>Activity log</h2></div>' + table(['When', 'Who', 'What', 'Detail'], V.audit.map(function (a) { return { c: [when(a.at), esc(person(a.by).name), esc(a.action) + (a.target ? ' <span class="mute">' + esc(a.target) + '</span>' : ''), esc(a.detail)] }; }), 'Nothing yet.') + '</section>' : hidden(); }
   };
+
+  // ---------- tasks and meetings ----------
+  function taskCard(t, next) {
+    var p = V.projects.filter(function (x) { return x.id === t.projectId; })[0];
+    return '<article class="pcard task"><button type="button" class="link" data-a="openTask" data-v="' + esc(t.id) + '">' + esc(t.title) + '</button><span class="small mute">' + esc(p ? p.name : t.projectId || 'No project') + '</span><span class="row between">' + av(person(t.assignee), 'sm') + '<span class="small ' + (late(t) ? 'p-bad' : 'mute') + '">' + (t.due ? (late(t) ? 'Late, ' : 'Due ') + day(t.due) : '') + '</span></span>' + (next && t.canEdit ? btn('move', 'Move to ' + next, 'sm', t.id + '|' + next) : '') + '</article>';
+  }
+  function late(t) { return t.due && t.due < V.today && t.status !== 'Done'; }
+  function here(m) { return m.present.indexOf(V.me.id) >= 0; }
+  function meetLine(m) {
+    var today = m.date === V.today && m.status !== 'Cancelled';
+    return '<div class="line"><span class="date"><b>' + Number(m.date.slice(8)) + '</b>' + day(m.date).split(' ')[1] + '</span><span class="grow"><button type="button" class="link" data-a="openMeeting" data-v="' + esc(m.id) + '"><strong>' + esc(m.title) + '</strong></button><span class="small mute meta">' + esc(m.time) + (m.place ? ', ' + esc(/^https:/.test(m.place) ? 'online' : m.place) : '') + '</span></span>' + cluster([m.host].concat(m.invited), 3) + (m.status === 'Cancelled' ? pill('Cancelled') : here(m) ? pill('Present').replace('p-off', 'p-ok') : today ? btn('openMeeting', 'Check in', 'main sm', m.id) : m.status === 'Done' ? pill('Done') : '') + '</div>';
+  }
+  function myDay() {
+    var t = V.tasks.filter(function (x) { return x.assignee === V.me.id && x.status !== 'Done'; }).sort(function (a, b) { return (a.due || '9') < (b.due || '9') ? -1 : 1; }), m = V.meetings.filter(function (x) { return x.date >= V.today && x.status === 'Planned'; });
+    return '<div class="two"><section class="panel"><div class="row between"><h2>Your tasks</h2>' + btn('go', 'All tasks', 'sm', 'project/tasks') + '</div>' + (t.slice(0, 4).map(function (x) { return '<button type="button" class="line" data-a="openTask" data-v="' + esc(x.id) + '"><span class="grow"><strong>' + esc(x.title) + '</strong><span class="small ' + (late(x) ? 'p-bad' : 'mute') + '">' + (x.due ? (late(x) ? 'Late, was due ' : 'Due ') + day(x.due) : 'No due date') + '</span></span>' + pill(x.status) + '</button>'; }).join('') || empty('No open tasks.')) + '</section>' +
+      '<section class="panel"><div class="row between"><h2>Next meetings</h2>' + btn('go', 'Agenda', 'sm', 'project/agenda') + '</div>' + (m.slice(0, 3).map(meetLine).join('') || empty('No meetings planned.')) + '</section></div>';
+  }
 
   function canApprove() { return (V.mores && V.mores.approver) || ['hr', 'finance', 'project'].some(function (m) { return V.me.access[m] !== 'user'; }); }
   function proj() { return V.projects.filter(function (p) { return p.id === S.project; })[0]; }
@@ -223,10 +273,10 @@
     if (S.project && !proj()) S.project = '';
     var tabs = TABS[S.page] ? TABS[S.page]() : [];
     if (tabs.length && !tabs.some(function (t) { return t[0] === S.tab; })) S.tab = tabs[0][0];
-    var key = tabs.length ? S.page + '/' + S.tab : S.page, counts = { hr: queue('hr').length, finance: queue('finance').length, project: queue('project').length };
+    var key = tabs.length ? S.page + '/' + S.tab : S.page, counts = { hr: queue('hr').length, finance: queue('finance').length + (V.payruns || []).filter(function (x) { return x.canDecide; }).length, project: queue('project').length };
     var short = { dashboard: 'Home', hr: 'HR', finance: 'Finance', project: 'Project', report: 'Report', settings: 'Settings' };
     var pr = proj(), top = S.page === 'dashboard' ? '' : S.project && S.page === 'project' ? '<button type="button" class="btn sm" data-a="go" data-v="project/list" style="margin-bottom:.875rem">' + icon('back') + 'All projects</button>' + head(pr.name, pr.client + ', ' + pr.id, pill(pr.status)) :
-      head(lab(S.page), { hr: V.mores ? 'Off days, medical, trips, payroll and people' : 'Off days, medical reimbursement and people', finance: 'Submissions, approvals and payments', project: 'Projects, budgets and billing', report: 'Your allowances, requests and projects', settings: '' }[S.page], S.page === 'project' && V.me.can.addProject ? btn('editProject', V.mores ? 'Set up project' : 'Add project', 'main', '', 'plus') : '');
+      head(lab(S.page), { hr: V.mores ? 'Off days, medical, trips, payroll and people' : 'Off days, medical, trips, payslips, assets and people', finance: V.payruns ? 'Submissions, approvals, payments and payroll' : 'Submissions, approvals and payments', project: V.mores ? 'Projects, budgets and billing' : 'Projects, tasks, agenda, budgets and billing', report: 'Your allowances, requests and projects', settings: '' }[S.page], S.page === 'project' && V.me.can.addProject ? btn('editProject', V.mores ? 'Set up project' : 'Add project', 'main', '', 'plus') : '');
     app.innerHTML = '<div class="shell"><nav class="side" aria-label="Main"><div class="brand"><img alt="" src="' + (p.theme === 'light' ? MARK_LIGHT : MARK) + '"><span>MORES<small>Ecosystem</small></span></div>' +
       ['dashboard'].concat(V.lists.modules).map(function (m) { return '<button type="button" class="nav" data-a="go" data-v="' + m + '"' + (S.page === m ? ' aria-current="page"' : '') + '>' + icon(m) + '<span class="lg">' + (m === 'dashboard' ? 'Dashboard' : lab(m)) + '</span><span class="sh">' + short[m] + '</span>' + (counts[m] ? '<span class="count">' + counts[m] + '</span>' : '') + '</button>'; }).join('') +
       '<div class="who"><div class="row" style="flex-wrap:nowrap">' + av({ name: V.me.name, team: V.me.team }) + '<span class="grow"><strong>' + esc(V.me.name) + '</strong><div class="small mute">' + esc(teamName(V.me.team)) + '</div></span></div>' + (LIVE ? '' : '<button type="button" class="nav" data-a="logout" style="margin-top:.5rem">' + icon('out') + 'Switch person</button>') + '</div></nav><main class="page">' + top +
@@ -247,8 +297,7 @@
     V = null; document.documentElement.dataset.theme = 'dark'; document.documentElement.dataset.size = 'normal';
     var P = Mock.people(), at = function (k) { return P.filter(function (p) { return p.id === k + '@demo.example'; })[0]; }, line = function (k, d) { var p = at(k); return p && p.active ? '<button type="button" class="line" data-a="enter" data-v="' + esc(p.id) + '"><span class="av a' + ['consultant', 'research', 'creative', 'ar', 'hq'].indexOf(p.team) + '">' + esc(initials(p.name)) + '</span><span class="grow"><strong>' + esc(p.name) + '</strong><span class="small mute">' + d + '</span></span></button>' : ''; };
     app.innerHTML = poster('<h2 style="font-size:1.375rem">Who are you today?</h2><p class="mute" style="margin:.25rem 0 1.25rem">The live app signs you in with your company Google account. This demo lets you step into any role.</p>' +
-      '<div class="radio" style="margin-bottom:1.25rem">' + [['front', 'Front of the Mores App'], ['full', 'Everything in one app']].map(function (m) { return '<button type="button" data-a="mode" data-v="' + m[0] + '" aria-pressed="' + (Mock.mode === m[0]) + '">' + m[1] + '</button>'; }).join('') + '</div>' +
-      '<h3>Admin</h3>' + line('raka', 'Runs every menu') + '<br><h3>Approval</h3>' + line('sekar', Mock.mode === 'front' ? 'Runs people, signs no finance requests' : 'Decides off days and medical claims') + line('bima', Mock.mode === 'front' ? 'First signer, sees every submission' : 'Decides and pays finance submissions') + line('galih', Mock.mode === 'front' ? 'Second signer, decides project budgets' : 'Decides project budgets, consulting lead') + '<br><h3>User</h3>' + line('laras', 'Consultant, can add projects and budgets') + line('arga', 'Creative team, files own requests') +
+      '<h3>Admin</h3>' + line('raka', 'Runs every menu, approves payroll') + '<br><h3>Approval</h3>' + line('sekar', 'Decides off days, claims and trips, prepares payroll') + line('bima', 'Decides and pays finance, cannot see salaries') + line('galih', 'Decides project budgets, consulting lead') + '<br><h3>User</h3>' + line('laras', 'Consultant, can add projects and budgets') + line('arga', 'Creative team, files own requests') +
       '<br><button type="button" class="btn sm" data-a="reset">Start over with fresh demo data</button>');
   }
   function denied(r) { app.innerHTML = poster('<h2 style="font-size:1.375rem">You are not in yet</h2><p style="margin:.5rem 0">' + esc(r.message) + '</p>' + (r.email ? '<p class="mute">Signed in as ' + esc(r.email) + '. Ask a settings admin to add this address, then reload.</p>' : '')); }
@@ -307,10 +356,10 @@
       }, '<div class="f"><span>Team members</span><div class="pickp">' + act.map(function (u) { return '<label class="check"><input type="checkbox" name="member" value="' + esc(u.id) + '"' + (p.members.indexOf(u.id) >= 0 ? ' checked' : '') + '> ' + esc(u.name) + '</label>'; }).join('') + '</div></div>');
     },
     budget: function (id) {
+      S.cats = V.lists.budget;
       var p = V.projects.filter(function (x) { return x.id === id; })[0], lines = p.money.budget.length ? p.money.budget : [{ category: 'People', item: '', amount: '' }, { category: 'Production', item: '', amount: '' }];
       form(p.money.budget.length ? 'Revise budget' : 'Create budget', [], 'Send for approval', function (d, el) {
-        var out = [].map.call(el.querySelectorAll('.bl'), function (r) { return { category: $('select', r).value, item: $('[data-item]', r).value.trim(), amount: digits($('[data-money]', r).value) }; }).filter(function (l) { return l.item || l.amount; });
-        return save('submitBudget', { projectId: id, lines: out, note: el.elements.note.value }, 'Budget sent for approval.');
+        return save('submitBudget', { projectId: id, lines: grab(el), note: el.elements.note.value }, 'Budget sent for approval.');
       }, '<p class="mute">' + esc(p.name) + '. The project approver and finance both need to agree.</p><div id="lines" class="stackv">' + lines.map(bline).join('') + '</div><div class="row between">' + btn('addLine', 'Add line', 'sm', '', 'plus') + '<strong id="btotal"></strong></div>' + field({ k: 'note', l: 'Note (optional)', t: 'area' }));
       total();
     },
@@ -320,30 +369,105 @@
     },
     user: function (id) {
       var u = V.people.filter(function (x) { return x.id === id; })[0] || { id: '', name: '', title: '', team: V.teams[0].id, active: true, access: {}, leaveQuota: '', medicalQuota: '' }, R = V.lists.roles.map(function (r) { return { v: r, t: roleName(r) }; });
-      form(id ? 'Edit person' : 'Add person', [{ k: 'id', l: 'Company email', t: 'email', need: 1, wide: 1, v: u.id, x: id ? ' readonly' : '' }, { k: 'name', l: 'Name', need: 1, v: u.name }, { k: 'title', l: 'Job title', v: u.title }, { k: 'team', l: 'Team', t: 'select', v: u.team, o: V.teams.map(function (t) { return { v: t.id, t: t.name }; }) }, { k: 'active', l: 'Access', t: 'select', v: u.active ? 'yes' : 'no', o: [{ v: 'yes', t: 'Can sign in' }, { v: 'no', t: 'Blocked' }] }, { k: 'leaveQuota', l: 'Own leave days', t: 'number', v: u.leaveQuota, p: String(V.rules.leaveQuota), x: ' min="0"' }, { k: 'medicalQuota', l: 'Own medical allowance', t: 'money', v: u.medicalQuota, p: money(V.rules.medicalQuota) }].concat(V.lists.modules.map(function (m) { return { k: 'a_' + m, l: lab(m), t: 'select', v: u.access[m] || 'user', o: R }; })), 'Save person', function (d) {
-        d.isNew = !id; d.active = d.active === 'yes'; d.access = {}; V.lists.modules.forEach(function (m) { d.access[m] = d['a_' + m]; }); return save('saveUser', d, 'Saved.');
+      form(id ? 'Edit person' : 'Add person', [{ k: 'id', l: 'Company email', t: 'email', need: 1, wide: 1, v: u.id, x: id ? ' readonly' : '' }, { k: 'name', l: 'Name', need: 1, v: u.name }, { k: 'title', l: 'Job title', v: u.title }, { k: 'team', l: 'Team', t: 'select', v: u.team, o: V.teams.map(function (t) { return { v: t.id, t: t.name }; }) }, { k: 'active', l: 'Access', t: 'select', v: u.active ? 'yes' : 'no', o: [{ v: 'yes', t: 'Can sign in' }, { v: 'no', t: 'Blocked' }] }, { k: 'leaveQuota', l: 'Own leave days', t: 'number', v: u.leaveQuota, p: String(V.rules.leaveQuota), x: ' min="0"' }, { k: 'medicalQuota', l: 'Own medical allowance', t: 'money', v: u.medicalQuota, p: money(V.rules.medicalQuota) }].concat(V.lists.items.map(function (m) { return { k: 'a_' + m, l: lab(m), t: 'select', v: u.access[m] || 'user', o: R }; })), 'Save person', function (d) {
+        d.isNew = !id; d.active = d.active === 'yes'; d.access = {}; V.lists.items.forEach(function (m) { d.access[m] = d['a_' + m]; }); return save('saveUser', d, 'Saved.');
       });
+    },
+    trip: function () {
+      S.cats = V.lists.trip;
+      form('Plan a trip', [{ k: 'title', l: 'Where and why', need: 1, wide: 1, p: 'Makassar, client workshop', x: ' maxlength="120"' }, { k: 'start', l: 'First day', t: 'date', need: 1, x: ' min="' + V.today + '"' }, { k: 'end', l: 'Last day', t: 'date', need: 1, x: ' min="' + V.today + '"' }, { k: 'projectId', l: 'Project', t: 'select', o: myProjects('Not for a project') }, { k: 'category', l: 'Money', t: 'select', o: V.lists.tripPay }], 'Send for approval', function (d, el) { d.lines = grab(el); d.note = el.elements.note.value; return save('submitTrip', d, 'Trip sent to HR.'); },
+        '<h3>Estimated costs</h3><div id="lines" class="stackv">' + V.lists.trip.slice(0, 3).map(function (c) { return bline({ category: c, item: '', amount: '' }); }).join('') + '</div><div class="row between">' + btn('addLine', 'Add line', 'sm', '', 'plus') + '<strong id="btotal"></strong></div>' + field({ k: 'note', l: 'Note (optional)', t: 'area' }));
+      total();
+    },
+    tripCosts: function (id) {
+      var r = V.requests.filter(function (x) { return x.id === id; })[0]; S.cats = V.lists.trip;
+      form('Real costs', [{ k: 'link', l: 'Receipts link', t: 'url', need: 1, wide: 1, p: 'https://drive.google.com/...', h: 'Put all receipts in one Drive folder, share it with finance, and paste the link.', v: r.settle ? r.settle.link : '' }], 'Send to finance', function (d, el) { d.id = id; d.lines = grab(el); return save('fileTripCosts', d, 'Costs sent to finance.'); },
+        '<p class="mute">' + esc(r.title) + '. The estimate was ' + rp(r.amount) + (r.status === 'Paid' ? ', paid in advance' : '') + '.</p>' + (r.settle && r.settle.note ? '<p class="note warn">Finance: ' + esc(r.settle.note) + '</p>' : '') + '<div id="lines" class="stackv">' + (r.settle || r).lines.map(bline).join('') + '</div><div class="row between">' + btn('addLine', 'Add line', 'sm', '', 'plus') + '<strong id="btotal"></strong></div>');
+      total();
+    },
+    payroll: function (id) {
+      var run = V.payruns.filter(function (x) { return x.id === id; })[0], from = run || V.payruns[0];
+      var next = !V.payruns.length ? V.today.slice(0, 7) : Core.addDays(V.payruns[0].period + '-28', 7).slice(0, 7);
+      form(run ? 'Edit ' + month(run.period) : 'Prepare payroll', [{ k: 'period', l: 'Month', t: 'month', need: 1, v: run ? run.period : next, x: run ? ' readonly' : '' }, { k: 'text', l: 'Pay table', t: 'area', wide: 1, v: from ? payText(from) : 'Person\tBasic salary\tAllowance\tBPJS\tPPh 21\n' }], 'Save draft', function (d) { return save('savePayroll', d, 'Draft saved. Check it, then send it for approval.'); },
+        '<div class="note small">Copy the table from your spreadsheet and paste it here' + (from && !run ? '. It starts with last month’s figures' : '') + '. First column: company email, or a name for someone outside the company. Every other column is a pay item. Put a minus in front of deductions. A column called Project takes a project code and charges the fee to it.</div>');
+      $('#d-text').style.cssText = 'min-height:14rem;white-space:pre;overflow:auto;font-size:.8125rem'; $('#d-text').wrap = 'off'; $('#d-text').removeAttribute('maxlength');
+    },
+    asset: function (id) {
+      var a = V.assets.filter(function (x) { return x.id === id; })[0] || { name: '', category: 'Laptop', serial: '', status: 'In use', holder: '', bought: '', value: '', note: '' };
+      form(id ? 'Edit asset' : 'Add asset', [{ k: 'name', l: 'Asset', need: 1, wide: 1, v: a.name, p: 'MacBook Pro 14' }, { k: 'category', l: 'Type', t: 'select', o: V.lists.asset, v: a.category }, { k: 'serial', l: 'Serial number', v: a.serial }, { k: 'status', l: 'Status', t: 'select', o: V.lists.assetStatus, v: a.status }, { k: 'holder', l: 'With', t: 'select', v: a.holder, o: [{ v: '', t: 'Nobody' }].concat(folk()), h: 'Only used while the status is In use.' }, { k: 'bought', l: 'Date bought', t: 'date', v: a.bought }, { k: 'value', l: 'Price (Rp)', t: 'money', v: a.value || '' }, { k: 'note', l: 'Note', t: 'area', wide: 1, v: a.note }], 'Save asset', function (d) { d.id = id || ''; return save('saveAsset', d, 'Asset saved.'); });
+    },
+    task: function (v) {
+      var isNew = v.indexOf('new:') === 0, t = isNew ? { title: '', detail: '', projectId: v.slice(4), assignee: V.me.id, due: '', status: 'To do' } : V.tasks.filter(function (x) { return x.id === v; })[0], p = V.projects.filter(function (x) { return x.id === t.projectId; })[0];
+      form(isNew ? 'Add task' : 'Edit task', [{ k: 'title', l: 'Task', need: 1, wide: 1, v: t.title, x: ' maxlength="160"' }].concat(isNew ? [{ k: 'projectId', l: 'Project', t: 'select', wide: 1, v: t.projectId, o: myProjects('No project') }] : [], [{ k: 'assignee', l: 'Who does it', t: 'select', v: t.assignee, o: folk(p), h: 'On a project, choose someone from its team.' }, { k: 'due', l: 'Due', t: 'date', v: t.due }, { k: 'status', l: 'Status', t: 'select', o: V.lists.task, v: t.status, wide: 1 }, { k: 'detail', l: 'Details (optional)', t: 'area', wide: 1, v: t.detail }]), 'Save task', function (d) { d.id = isNew ? '' : t.id; return save('saveTask', d, 'Task saved.'); });
+    },
+    meeting: function (id) {
+      var m = V.meetings.filter(function (x) { return x.id === id; })[0] || { title: '', date: V.today, time: '10:00', place: '', projectId: S.project, invited: [] };
+      form(id ? 'Edit meeting' : 'Plan a meeting', [{ k: 'title', l: 'Meeting', need: 1, wide: 1, v: m.title }, { k: 'date', l: 'Date', t: 'date', need: 1, v: m.date }, { k: 'time', l: 'Starts', t: 'time', need: 1, v: m.time }, { k: 'place', l: 'Place or meeting link', wide: 1, v: m.place, p: 'Meeting room 2, or https://meet.google.com/...' }, { k: 'projectId', l: 'Project', t: 'select', wide: 1, v: m.projectId, o: myProjects('Not for a project') }], 'Save meeting', function (d, el) { d.id = id || ''; d.invited = ticked(el, 'invited'); return save('saveMeeting', d, 'Meeting saved.'); },
+        ticks('Invite', 'invited', folk().filter(function (u) { return u.v !== V.me.id; }), m.invited));
     }
   };
-  function bline(l) { return '<div class="bl"><select aria-label="Category">' + opt(V.lists.budget, l.category) + '</select><input data-item aria-label="Item" placeholder="Item" maxlength="120" value="' + esc(l.item) + '"><input data-money aria-label="Amount" inputmode="numeric" placeholder="Rp" value="' + money(l.amount) + '"><button type="button" class="btn" style="padding:0" data-a="delLine" aria-label="Remove line">' + icon('x') + '</button></div>'; }
+  function folk(p) { return V.people.filter(function (u) { return u.status !== 'Inactive' && (!p || p.lead === u.id || p.members.indexOf(u.id) >= 0); }).map(function (u) { return { v: u.id, t: u.name }; }); }
+  function myProjects(none) { return [{ v: '', t: none }].concat(V.projects.filter(function (p) { return p.status !== 'Closed' && (p.mine || V.me.access.project !== 'user'); }).map(function (p) { return { v: p.id, t: p.name }; })); }
+  function ticks(label, name, list, on) { return '<div class="f"><span>' + label + '</span><div class="pickp">' + list.map(function (u) { return '<label class="check"><input type="checkbox" name="' + name + '" value="' + esc(u.v) + '"' + (on.indexOf(u.v) >= 0 ? ' checked' : '') + '> ' + esc(u.t) + '</label>'; }).join('') + '</div></div>'; }
+  function ticked(el, name) { return [].map.call(el.querySelectorAll('[name=' + name + ']:checked'), function (c) { return c.value; }); }
+  function grab(el) { return [].map.call(el.querySelectorAll('.bl'), function (r) { return { category: $('select', r).value, item: $('[data-item]', r).value.trim(), amount: digits($('[data-money]', r).value) }; }).filter(function (l) { return l.item || l.amount; }); }
+  function payText(run) {
+    var cols = [], proj = run.slips.some(function (x) { return x.projectId; });
+    run.slips.forEach(function (x) { x.lines.forEach(function (l) { if (cols.indexOf(l.label) < 0) cols.push(l.label); }); });
+    return [['Person'].concat(proj ? ['Project'] : [], cols)].concat(run.slips.map(function (x) { return [x.who].concat(proj ? [x.projectId] : [], cols.map(function (c) { var l = x.lines.filter(function (y) { return y.label === c; })[0]; return l ? l.amount : ''; })); })).map(function (x) { return x.join('\t'); }).join('\n');
+  }
+  function plain(title, sub, state, body, foot) { show('<form method="dialog"><div class="row between"><div><h2>' + esc(title) + '</h2><span class="small mute">' + sub + '</span></div>' + (state ? pill(state) : '') + '</div>' + body + '<p class="err" role="alert"></p><div class="row" style="justify-content:flex-end">' + btn('close', 'Close') + foot + '</div></form>'); dlg.onsave = null; }
+  function openSlip(id) {
+    var x = V.payslips.filter(function (y) { return y.id === id; })[0]; if (!x) return;
+    var part = function (t, l) { return l.length ? '<h3>' + t + '</h3><dl class="sum">' + l.map(function (y) { return '<dt>' + esc(y.label) + '</dt><dd class="num">' + rp(y.amount).replace('Rp -', '-Rp ') + '</dd>'; }).join('') + '</dl>' : ''; };
+    plain('Payslip, ' + month(x.period), esc(V.me.name) + ', paid ' + day(x.paidAt, 1), '', part('Earnings', x.lines.filter(function (l) { return l.amount > 0; })) + part('Deductions', x.lines.filter(function (l) { return l.amount < 0; })) + '<div class="row between note"><strong>Take-home</strong><strong>' + rp(x.net) + '</strong></div>', '');
+  }
+  function openRun(id) {
+    var x = V.payruns.filter(function (y) { return y.id === id; })[0]; if (!x) return; var edit = V.me.access.payroll === 'admin';
+    plain('Payroll, ' + month(x.period), 'Prepared by ' + esc(person(x.by).name) + (x.decidedBy ? ', ' + (x.status === 'Draft' ? 'returned' : 'approved') + ' by ' + esc(person(x.decidedBy).name) : ''), x.status,
+      (x.note ? '<p class="note' + (x.status === 'Draft' ? ' warn' : '') + '">' + esc(x.note) + '</p>' : '') + table(['Person', '#Take-home'], x.slips.map(function (s) { return { c: ['<strong>' + esc(s.who.indexOf('@') > 0 ? person(s.who).name : s.who + ' (outside)') + '</strong><div class="small mute">' + s.lines.map(function (l) { return esc(l.label) + ': ' + money(l.amount); }).join(', ') + (s.projectId ? ', charged to ' + esc(s.projectId) : '') + '</div>', rp(s.net)] }; }), '') + '<div class="row between note"><strong>' + plural(x.slips.length, 'payslip') + '</strong><strong>' + rp(x.total) + '</strong></div>' +
+      (x.canDecide ? field({ k: 'note', l: 'Note (needed to return it)', t: 'area' }) : x.status === 'Waiting' ? '<p class="note small">Waiting for someone other than ' + esc(person(x.by).name) + ' to approve.</p>' : ''),
+      (edit && x.status === 'Draft' ? btn('payroll', 'Edit', '', x.id) + btn('sendRun', 'Send for approval', 'main', x.id) : '') + (x.canDecide ? btn('runNo', 'Return', 'no', x.id) + btn('runYes', 'Approve', 'main', x.id) : '') + (edit && x.status === 'Approved' ? btn('payRun', 'Mark paid', 'main', x.id) : ''));
+  }
+  function openTask(id) {
+    var t = V.tasks.filter(function (x) { return x.id === id; })[0]; if (!t) return; var p = V.projects.filter(function (x) { return x.id === t.projectId; })[0];
+    plain(t.title, esc(p ? p.name : 'No project') + ', added by ' + esc(person(t.createdBy).name), t.status, '<dl><dt>Who</dt><dd>' + esc(person(t.assignee).name) + '</dd><dt>Due</dt><dd class="' + (late(t) ? 'p-bad' : '') + '">' + (t.due ? day(t.due, 1) : 'Not set') + '</dd></dl>' + (t.detail ? '<p class="pre">' + esc(t.detail) + '</p>' : '') +
+      '<h3>Comments</h3>' + (t.comments.map(function (c) { return '<div class="row" style="align-items:start;flex-wrap:nowrap">' + av(person(c.by), 'sm') + '<div><strong>' + esc(person(c.by).name) + '</strong> <span class="small mute">' + when(c.at) + '</span><div class="pre">' + esc(c.text) + '</div></div></div>'; }).join('') || '<p class="mute small">None yet.</p>') + field({ k: 'text', l: 'Add a comment', t: 'area' }), (t.canEdit ? btn('task', 'Edit', '', t.id) : '') + '<button class="btn main">Comment</button>');
+    dlg.onsave = function (el) { return save('commentTask', { id: id, text: el.elements.text.value }).then(function () { openTask(id); }); };
+  }
+  function openMeeting(id) {
+    var m = V.meetings.filter(function (x) { return x.id === id; })[0]; if (!m) return; var host = m.host === V.me.id, today = m.date === V.today, on = m.status !== 'Cancelled', write = host && on && m.date <= V.today, all = [m.host].concat(m.invited);
+    plain(m.title, day(m.date, 1) + ' at ' + esc(m.time) + ', hosted by ' + esc(person(m.host).name), m.status, '<dl>' + (m.place ? '<dt>Where</dt><dd>' + (/^https:\/\/[^\s"'<>]+$/.test(m.place) ? '<a href="' + esc(m.place) + '" target="_blank" rel="noopener noreferrer" style="color:inherit">Open meeting link</a>' : esc(m.place)) + '</dd>' : '') + '<dt>Present</dt><dd>' + (m.present.map(function (e) { return esc(person(e).name); }).join(', ') || 'Nobody checked in yet') + '</dd><dt>Invited</dt><dd>' + m.invited.map(function (e) { return esc(person(e).name); }).join(', ') + '</dd></dl>' +
+      (host && on && today ? '<div class="note row between"><span>Check-in code. Read it out in the room.</span><strong style="font-size:1.375rem;letter-spacing:.08em">' + esc(m.code) + '</strong></div>' : '') + (!host && on && today && !here(m) ? field({ k: 'code', l: 'Check-in code from the host', x: ' inputmode="numeric" maxlength="6"' }) : '') +
+      (write ? ticks('Who was there', 'present', all.map(function (e) { return { v: e, t: person(e).name }; }), m.present) + field({ k: 'minutes', l: 'Minutes', t: 'area', v: m.minutes }) : m.minutes ? '<h3>Minutes</h3><p class="pre">' + esc(m.minutes) + '</p>' : ''),
+      (host && m.status === 'Planned' ? btn('meetingOff', 'Cancel meeting', 'no', m.id) + btn('meeting', 'Edit', '', m.id) : '') + (write ? '<button class="btn main">Save minutes</button>' : !host && on && today && !here(m) ? '<button class="btn main">Check in</button>' : ''));
+    if (write) $('#d-minutes').removeAttribute('maxlength');
+    dlg.onsave = write ? function (el) { return save('saveMinutes', { id: id, minutes: el.elements.minutes.value, present: ticked(el, 'present') }, 'Minutes saved.'); } : function (el) { return save('checkIn', { id: id, code: el.elements.code ? el.elements.code.value : '' }, 'You are checked in.'); };
+  }
+  function bline(l) { return '<div class="bl"><select aria-label="Category">' + opt(S.cats, l.category) + '</select><input data-item aria-label="Item" placeholder="Item" maxlength="120" value="' + esc(l.item) + '"><input data-money aria-label="Amount" inputmode="numeric" placeholder="Rp" value="' + money(l.amount) + '"><button type="button" class="btn" style="padding:0" data-a="delLine" aria-label="Remove line">' + icon('x') + '</button></div>'; }
   function total() { var n = 0; dlg.querySelectorAll('.bl [data-money]').forEach(function (i) { n += Number(digits(i.value)); }); if ($('#btotal')) $('#btotal').textContent = 'Total ' + rp(n); }
 
   function openReq(id) {
     var r = V.requests.filter(function (x) { return x.id === id; })[0]; if (!r) return;
     if (r.ext) return openMores(r);
     var over = r.budgetLeft != null && r.amount > r.budgetLeft, name = { hr: 'HR', finance: 'Finance', project: 'Project' };
-    var rows = [['From', esc(person(r.owner).name) + ', ' + esc(teamName(person(r.owner).team))], r.type === 'leave' ? ['Dates', span(r.start, r.end) + ' (' + plural(r.days, 'working day') + ')'] : ['Amount', '<strong>' + rp(r.amount) + '</strong>'], r.type === 'medical' ? ['Receipt date', day(r.start, 1)] : r.type === 'finance' ? ['Needed by', day(r.start, 1)] : null, ['Type', esc(r.category)], r.projectName ? ['Project', esc(r.projectName)] : null, r.link ? ['Document', '<a href="' + esc(r.link) + '" target="_blank" rel="noopener noreferrer" style="color:inherit">Open link</a>'] : null, r.note ? ['Note', esc(r.note)] : null].filter(Boolean);
+    var rows = [['From', esc(person(r.owner).name) + ', ' + esc(teamName(person(r.owner).team))], r.type === 'leave' ? ['Dates', span(r.start, r.end) + ' (' + plural(r.days, 'working day') + ')'] : [r.type === 'trip' ? 'Estimate' : 'Amount', '<strong>' + rp(r.amount) + '</strong>'], r.type === 'medical' ? ['Receipt date', day(r.start, 1)] : r.type === 'finance' ? ['Needed by', day(r.start, 1)] : r.type === 'trip' ? ['Dates', span(r.start, r.end)] : null, [r.type === 'trip' ? 'Money' : 'Type', esc(r.category)], r.projectName ? ['Project', esc(r.projectName)] : null, r.link ? ['Document', '<a href="' + esc(r.link) + '" target="_blank" rel="noopener noreferrer" style="color:inherit">Open link</a>'] : null, r.note ? ['Note', esc(r.note)] : null].filter(Boolean);
     show('<form method="dialog"><div class="row between"><div><h2>' + esc(r.title) + '</h2><span class="small mute">' + esc(r.id) + ', sent ' + when(r.createdAt) + '</span></div>' + pill(r.status) + '</div><dl>' + rows.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl>' +
       (r.redacted ? '<p class="note small">Health details are visible to HR only.</p>' : '') + (over ? '<p class="note warn">This is more than the ' + rp(Math.max(0, r.budgetLeft)) + ' left in the project budget.</p>' : '') +
-      (r.lines && r.lines.length ? table(['Item', 'Category', '#Amount'], r.lines.map(function (l) { return { c: [esc(l.item), esc(l.category), rp(l.amount)] }; }), '') : '') +
+      (r.lines && r.lines.length ? table(['Item', 'Category', '#Amount'], r.lines.map(function (l) { return { c: [esc(l.item), esc(l.category), rp(l.amount)] }; }), '') : '') + settled(r) +
       '<div><h3 style="margin-bottom:.625rem">Approval</h3><ol class="steps">' + r.steps.map(function (s, i) {
         var d = r.decisions[i], n = name[s] + (r.steps.indexOf(s) !== i ? ', second approver' : '');
         return '<li>' + (d ? av(person(d.by), 'sm') : '<span class="av sm more" style="background:var(--raise);color:var(--mute)">' + (i + 1) + '</span>') + '<span><strong>' + n + '</strong> <span class="' + (d ? d.approved ? 'p-ok' : 'p-bad' : 'mute') + '">' + (d ? (d.approved ? 'Approved' : 'Rejected') + ' by ' + esc(person(d.by).name) + ', ' + when(d.at) : r.status !== 'Pending' ? 'Not reached' : i === r.step ? 'Waiting for ' + (r.waitingFor.map(function (w) { return esc(person(w).name); }).join(' or ') || 'nobody. Ask an admin to set an approver') : 'Next') + '</span>' + (d && d.note ? '<br>' + esc(d.note) : '') + '</span></li>';
       }).join('') + (r.paidAt ? '<li>' + av(person(r.paidBy), 'sm') + '<span><strong>Paid</strong> <span class="mute">' + when(r.paidAt) + '</span></span></li>' : '') + '</ol></div>' +
-      (r.canDecide ? field({ k: 'note', l: 'Note (needed to reject)', t: 'area' }) : '') + '<p class="err" role="alert"></p><div class="row" style="justify-content:flex-end">' + btn('close', 'Close') + (r.canCancel ? btn('cancel', 'Cancel request', 'no', r.id) : '') + (r.canPay ? btn('paid', 'Mark paid', 'main', r.id) : '') + (r.canDecide ? btn('reject', 'Reject', 'no', r.id) + btn('approve', 'Approve', 'main', r.id) : '') + '</div></form>');
+      (r.canDecide || r.canSettle ? field({ k: 'note', l: 'Note (needed to ' + (r.canSettle ? 'return it' : 'reject') + ')', t: 'area' }) : '') + '<p class="err" role="alert"></p><div class="row" style="justify-content:flex-end">' + btn('close', 'Close') + (r.canCancel ? btn('cancel', 'Cancel request', 'no', r.id) : '') + (r.canPay ? btn('paid', 'Mark paid', 'main', r.id) : '') + (r.canFileCosts ? btn('tripCosts', 'File real costs', 'main', r.id) : '') + (r.canSettle ? btn('settleNo', 'Return', 'no', r.id) + btn('settleYes', 'Settle trip', 'main', r.id) : '') + (r.canDecide ? btn('reject', 'Reject', 'no', r.id) + btn('approve', 'Approve', 'main', r.id) : '') + '</div></form>');
     dlg.onsave = null;
   }
 
+  function settled(r) {
+    var x = r.settle; if (!x) return '';
+    var d = x.amount - (r.category === V.lists.tripPay[0] ? r.amount : 0), t = d > 0 ? 'The company owes ' + rp(d) : d < 0 ? rp(-d) + ' of the advance goes back' : 'Nothing left to settle';
+    return '<h3>Real costs, ' + rp(x.amount) + '</h3>' + table(['Item', 'Category', '#Amount'], x.lines.map(function (l) { return { c: [esc(l.item), esc(l.category), rp(l.amount)] }; }), '') + '<p class="note' + (x.status === 'Returned' ? ' warn' : '') + '"><strong>' + t + '.</strong> ' + (x.status === 'Waiting' ? 'Waiting for finance.' : x.status === 'Settled' ? 'Settled by ' + esc(person(x.by).name) + '.' : 'Sent back by ' + esc(person(x.by).name) + ': ' + esc(x.note)) + ' <a href="' + esc(x.link) + '" target="_blank" rel="noopener noreferrer" style="color:inherit">Receipts</a></p>';
+  }
   function openMores(r) {
     var names = function (l) { return l.map(function (e) { return esc(person(e).name); }).join(', '); };
     show('<form method="dialog"><div class="row between"><div><h2>' + esc(r.title) + '</h2><span class="small mute">' + esc(r.id) + (r.createdAt ? ', sent ' + when(r.createdAt) : '') + '</span></div>' + pill(r.status) + '</div><dl><dt>From</dt><dd>' + esc(person(r.owner).name) + '</dd><dt>Amount</dt><dd><strong>' + rp(r.amount) + '</strong></dd><dt>Type</dt><dd>' + esc(r.category) + '</dd>' + (r.link ? '<dt>Document</dt><dd><a href="' + esc(r.link) + '" target="_blank" rel="noopener noreferrer" style="color:inherit">Open PDF</a></dd>' : '') + '</dl>' +
@@ -376,15 +500,19 @@
     project: function (v) { S.project = v; S.page = 'project'; S.tab = 'overview'; render(); scrollTo(0, 0); },
     layout: function (v) { S.people = v; document.querySelectorAll('[data-a=layout]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === v); }); $('#plist').innerHTML = plist(); },
     away: function () { toast(LIVE ? 'That link is not set up yet. Ask an admin.' : 'In the live app this opens the Mores App.'); },
-    mode: function (v) { Mock.mode = v; try { sessionStorage.setItem('mores-mode', v); } catch (e) {} login(); },
     importPeople: function () { guard(function () { return save('importPeople', {}, 'People added as users. Set their teams and roles next.'); }); },
     new: function () {
       if (V.mores) return show('<div class="in"><h2>What do you need?</h2><div class="choice">' + [['lilac', 'cuti', 'Off days', 'Opens the Mores App'], ['mint', 'medical', 'Medical claim', 'Opens the Mores App'], ['peach', 'finance', 'Finance submission', 'Opens the Mores finance app']].map(function (x) { return out(x[1], x[0], esc(x[2]) + '<small>' + x[3] + '</small>'); }).join('') + (V.me.can.addProject ? '<button type="button" class="sky" data-a="editProject">Set up project<small>Team, dates and budget</small></button>' : '') + '</div><div class="row" style="justify-content:flex-end">' + btn('close', 'Cancel') + '</div></div>');
-      show('<div class="in"><h2>What do you need?</h2><div class="choice"><button type="button" class="lilac" data-a="leave">Off days<small>Annual, sick or special leave</small></button><button type="button" class="mint" data-a="medical">Medical claim<small>Reimburse a receipt</small></button><button type="button" class="peach" data-a="finance">Finance submission<small>Advance, vendor or reimbursement</small></button>' + (V.me.can.addProject ? '<button type="button" class="sky" data-a="editProject">New project<small>Add a client or internal project</small></button>' : '') + '</div><div class="row" style="justify-content:flex-end">' + btn('close', 'Cancel') + '</div></div>');
+      show('<div class="in"><h2>What do you need?</h2><div class="choice"><button type="button" class="lilac" data-a="leave">Off days<small>Annual, sick or special leave</small></button><button type="button" class="mint" data-a="medical">Medical claim<small>Reimburse a receipt</small></button><button type="button" class="peach" data-a="finance">Finance submission<small>Advance, vendor or reimbursement</small></button><button type="button" style="background:#f3dc97" data-a="trip">Business trip<small>Plan it and ask for money</small></button>' + (V.me.can.addProject ? '<button type="button" class="sky" data-a="editProject">New project<small>Add a client or internal project</small></button>' : '') + '</div><div class="row" style="justify-content:flex-end">' + btn('close', 'Cancel') + '</div></div>');
     },
     approve: function (v) { decide(v, true); }, reject: function (v) { decide(v, false); },
     cancel: function (v) { guard(function () { return save('cancel', { id: v }, 'Request cancelled.'); }, $('form', dlg)); },
     paid: function (v) { guard(function () { return save('markPaid', { id: v }, 'Marked as paid.'); }, dlg.open ? $('form', dlg) : null); },
+    slip: openSlip, run: openRun, openTask: openTask, openMeeting: openMeeting, own: function (v) { S.own = v; render(); },
+    move: function (v) { var a = v.split('|'); guard(function () { return save('moveTask', { id: a[0], status: a[1] }, 'Moved to ' + a[1] + '.'); }); },
+    settleYes: function (v) { both('settleTrip', v, true, 'Trip settled.'); }, settleNo: function (v) { both('settleTrip', v, false, 'Sent back to the traveller.'); },
+    sendRun: function (v) { both('sendPayroll', v, true, 'Payroll sent for approval.'); }, runYes: function (v) { both('decidePayroll', v, true, 'Payroll approved.'); }, runNo: function (v) { both('decidePayroll', v, false, 'Payroll returned.'); }, payRun: function (v) { both('payPayroll', v, true, 'Payroll paid. Payslips are visible now.'); },
+    meetingOff: function (v) { both('cancelMeeting', v, true, 'Meeting cancelled.'); },
     pref: function (v) { var p = prefs(), a = v.split(':'); p[a[0]] = a[1]; guard(function () { return save('savePrefs', p); }); },
     addLine: function () { $('#lines').insertAdjacentHTML('beforeend', bline({ category: 'Other', item: '', amount: '' })); }, delLine: function (v, el) { el.closest('.bl').remove(); total(); },
     csvMe: function () { csv('my-requests-' + V.today + '.csv', [['ID', 'Type', 'Title', 'Start', 'End', 'Days', 'Amount', 'Project', 'Status']].concat(mine().map(function (r) { return [r.id, r.type, r.title, r.start, r.end, r.days, r.amount, r.projectName, r.status]; }))); },
@@ -393,6 +521,7 @@
     logout: function () { Mock.user = ''; try { sessionStorage.removeItem('mores-user'); } catch (e) {} login(); scrollTo(0, 0); },
     reset: function () { Mock.reset(); login(); toast('Demo data is fresh again.'); }
   };
+  function both(action, id, yes, done) { var el = $('form', dlg); guard(function () { return save(action, { id: id, approve: yes, note: el.elements.note ? el.elements.note.value : '' }, done); }, el); }
   function decide(id, yes) { var el = $('form', dlg); guard(function () { return save('decide', { id: id, approve: yes, note: el.elements.note.value }, yes ? 'Approved.' : 'Rejected.'); }, el); }
 
   document.addEventListener('click', function (e) {
@@ -417,14 +546,14 @@
   // ---------- demo page ----------
   function fields() { return [].slice.call(document.querySelectorAll('#app input,#app select,#app textarea,#dlg input,#dlg select,#dlg textarea')); }
   function demo(was) {
-    try { Mock.mode = sessionStorage.getItem('mores-mode') || 'front'; Mock.user = sessionStorage.getItem('mores-user') || ''; } catch (e) {}
-    if (was) { Mock.mode = was.mode; Mock.user = was.user; }
+    try { Mock.user = sessionStorage.getItem('mores-user') || ''; } catch (e) {}
+    if (was) Mock.user = was.user;
     if (!Mock.user) return login();
     start().then(function () { // a new version of the page reloads it: put back the open form and what was typed
       if (!was || !V) return;
       S.page = was.at[0]; S.tab = was.at[1]; S.project = was.at[2]; render();
       if (was.form && F[was.form[0]]) { S.form = was.form; F[was.form[0]](was.form[1]); }
-      while (was.form && was.form[0] === 'budget' && fields().length < was.typed.length) A.addLine();
+      while (was.form && $('#lines') && fields().length < was.typed.length) A.addLine();
       var now = fields(); if (now.length !== was.typed.length) return;
       now.forEach(function (e, i) { if (e.type === 'checkbox') e.checked = was.typed[i]; else e.value = was.typed[i]; if (e.isConnected) e.dispatchEvent(new Event('input', { bubbles: true })); });
     });
@@ -433,6 +562,6 @@
   // The hosting page may switch the theme from outside. The app's own setting wins.
   new MutationObserver(function () { var r = document.documentElement, t = V ? prefs().theme : 'dark'; if (r.dataset.theme !== t) r.dataset.theme = t; }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   var hot = window.claude && claude.hot;
-  if (hot && hot.snapshot) hot.snapshot(function () { return { mode: Mock.mode, user: Mock.user, at: [S.page, S.tab, S.project], form: dlg.open ? S.form : null, typed: fields().map(function (e) { return e.type === 'checkbox' ? e.checked : e.value; }) }; });
+  if (hot && hot.snapshot) hot.snapshot(function () { return { user: Mock.user, at: [S.page, S.tab, S.project], form: dlg.open ? S.form : null, typed: fields().map(function (e) { return e.type === 'checkbox' ? e.checked : e.value; }) }; });
   if (hot && hot.ready) hot.ready(function (d) { demo(d && d.typed ? d : null); }); else demo(hot && hot.data && hot.data.typed ? hot.data : null);
 })();
