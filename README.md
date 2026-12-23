@@ -38,7 +38,7 @@ People also have a team and a level in it. Members of the board carry a BOD mark
 | Team | Levels, lowest first |
 |---|---|
 | HQ | Officer, Specialist / SPV, Manager |
-| Consultant | G3, G2, G1 |
+| Consultant | G1, G2, G3 |
 | AE / Marcom | Junior AE, Senior AE |
 | Research | Research Officer, Program Director |
 | Creative | Junior Creative, Creative Specialist, Head of Creative |

@@ -13,9 +13,9 @@ var Demo = (function () {
       ['bima', 'Bima Wicaksono', 'Finance manager', 'hq', 'uxuuuu', '2020-08-03', 'Manager'],
       ['andi', 'Andi Firmansyah', 'Finance supervisor', 'hq', 'uuuuuu', '2022-03-21', 'Specialist / SPV'],
       ['putri', 'Putri Anjani', 'Office officer', 'hq', 'uuuuuu', '2024-01-08', 'Officer'],
-      ['ratna', 'Ratna Dewanti', 'Principal consultant', 'consultant', 'uuaauu', '2020-09-14', 'G1'],
+      ['ratna', 'Ratna Dewanti', 'Principal consultant', 'consultant', 'uuaauu', '2020-09-14', 'G3'],
       ['laras', 'Laras Puspita', 'Senior consultant', 'consultant', 'uuuuuu', '2021-02-15', 'G2'],
-      ['tiara', 'Tiara Maheswari', 'Consultant', 'consultant', 'uuuuuu', '2023-09-11', 'G3'],
+      ['tiara', 'Tiara Maheswari', 'Consultant', 'consultant', 'uuuuuu', '2023-09-11', 'G1'],
       ['wulan', 'Wulan Safitri', 'Senior account executive', 'ae', 'uuuuuu', '2022-01-10', 'Senior AE'],
       ['reza', 'Reza Kurniawan', 'Junior account executive', 'ae', 'uuuuuu', '2024-08-05', 'Junior AE'],
       ['yoga', 'Yoga Saputra', 'Program director', 'research', 'uuuuuu', '2021-05-10', 'Program Director'],
@@ -118,7 +118,7 @@ var Demo = (function () {
     [['Fieldwork stand-up', 0, '15:00', 'Meeting room 2', 0, 'yoga', ['laras', 'nadine', 'fajar'], '', 'Planned'], ['AR prototype review', 2, '10:00', 'https://meet.google.com/', 2, 'ratna', ['wulan', 'reza', 'arga', 'laras'], '', 'Planned'], ['Monthly all hands', 6, '09:30', 'Main hall', null, 'raka', ['galih', 'dimas', 'sekar', 'bima', 'andi', 'putri', 'ratna', 'laras', 'tiara', 'yoga', 'nadine', 'fajar', 'citra', 'arga', 'wulan', 'reza', 'intan'], '', 'Planned'], ['Survey kickoff', -7, '13:00', 'Meeting room 1', 0, 'laras', ['yoga', 'nadine', 'fajar'], 'Sample stays at 1.200 people. Fajar confirms the Medan team by Friday. Nadine shares the data template.', 'Done']]
       .forEach(function (m, i) { db.meetings.push({ id: 'MTG-00' + (i + 1), title: m[0], date: add(today, m[1]), time: m[2], place: m[3], projectId: m[4] == null ? '' : db.projects[m[4]].id, host: id(m[5]), invited: m[6].map(id), code: String(482913 + i * 1177), present: m[8] === 'Done' ? [id(m[5]), id('yoga'), id('fajar')] : [], minutes: m[7], status: m[8] }); });
 
-    db.audit = [{ id: 'A001', at: stamp(-9), by: id('dimas'), action: 'Changed rules', target: '', detail: 'leaveQuota, medicalQuota' }, { id: 'A002', at: stamp(-7), by: id('dimas'), action: 'Edited person', target: id('ratna'), detail: 'hr:user finance:user project:approval report:approval settings:user payroll:user level:G1' }, { id: 'A003', at: stamp(-4), by: id('wulan'), action: 'Submitted', target: '', detail: 'AR headset rental' }];
+    db.audit = [{ id: 'A001', at: stamp(-9), by: id('dimas'), action: 'Changed rules', target: '', detail: 'leaveQuota, medicalQuota' }, { id: 'A002', at: stamp(-7), by: id('dimas'), action: 'Edited person', target: id('ratna'), detail: 'hr:user finance:user project:approval report:approval settings:user payroll:user level:G3' }, { id: 'A003', at: stamp(-4), by: id('wulan'), action: 'Submitted', target: '', detail: 'AR headset rental' }];
     db.dirty = [];
     return db;
   }

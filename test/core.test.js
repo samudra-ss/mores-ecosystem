@@ -73,6 +73,14 @@ test('a request nobody could approve is refused, not left stuck', () => {
   const db = fresh(); Core.find(db.users, em('galih')).bod = false; no(db, 'laras', 'submitFinance', fin({ amount: 100000001 }), /3 different approvers/);
   ok(db, 'laras', 'submitFinance', fin()); Core.find(db.users, em('bima')).access.finance = 'user'; no(db, 'laras', 'submitFinance', fin(), /different approvers/);
 });
+test('consultants: G1 is lowest and G3 highest, so leave without a project goes G1 to G2 to G3', () => {
+  const db = fresh(), lv = { category: 'Annual leave', start: '2026-09-07', end: '2026-09-07' }, file = w => Core.find(db.requests, ok(db, w, 'submitLeave', lv).id), level = w => Core.find(db.users, em(w)).level;
+  assert.deepEqual(['tiara', 'laras', 'ratna'].map(level), ['G1', 'G2', 'G3']);
+  db.projects.forEach(p => { p.status = 'Closed'; });
+  let r = file('tiara'); assert.equal(who(db, r.id), 'laras'); no(db, 'ratna', 'decide', { id: r.id, approve: true }, /not waiting/);
+  r = file('laras'); assert.equal(who(db, r.id), 'ratna');
+  r = file('ratna'); assert.deepEqual(r.steps, ['hr', 'bod']);
+});
 test('someone who is needed later cannot use up their signature early', () => {
   const db = fresh(); Core.find(db.users, em('dimas')).access.hr = 'approval'; const id = ok(db, 'andi', 'submitLeave', { category: 'Annual leave', start: '2026-08-03', end: '2026-08-03' }).id; assert.equal(who(db, id), 'bima,dimas,sekar');
   Core.find(db.users, em('dimas')).access.hr = 'user'; assert.equal(who(db, id), 'bima,dimas');

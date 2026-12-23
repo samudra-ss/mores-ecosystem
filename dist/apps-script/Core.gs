@@ -44,7 +44,7 @@ var Core = (function () {
   var DEFAULTS = {
     // levels run from lowest to highest. adds: what the team may propose. lead: the division lead, set in Settings.
     teams: [
-      { id: 'consultant', name: 'Consultant Team', levels: ['G3', 'G2', 'G1'], adds: ['project'], lead: '' },
+      { id: 'consultant', name: 'Consultant Team', levels: ['G1', 'G2', 'G3'], adds: ['project'], lead: '' },
       { id: 'research', name: 'Research Team', levels: ['Research Officer', 'Program Director'], adds: ['initiative'], lead: '' },
       { id: 'creative', name: 'Creative Team', levels: ['Junior Creative', 'Creative Specialist', 'Head of Creative'], adds: ['initiative'], lead: '' },
       { id: 'ae', name: 'AE / Marcom Team', levels: ['Junior AE', 'Senior AE'], adds: ['project'], lead: '' },

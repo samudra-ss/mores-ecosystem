@@ -169,7 +169,7 @@ var Core = (function () {
   var DEFAULTS = {
     // levels run from lowest to highest. adds: what the team may propose. lead: the division lead, set in Settings.
     teams: [
-      { id: 'consultant', name: 'Consultant Team', levels: ['G3', 'G2', 'G1'], adds: ['project'], lead: '' },
+      { id: 'consultant', name: 'Consultant Team', levels: ['G1', 'G2', 'G3'], adds: ['project'], lead: '' },
       { id: 'research', name: 'Research Team', levels: ['Research Officer', 'Program Director'], adds: ['initiative'], lead: '' },
       { id: 'creative', name: 'Creative Team', levels: ['Junior Creative', 'Creative Specialist', 'Head of Creative'], adds: ['initiative'], lead: '' },
       { id: 'ae', name: 'AE / Marcom Team', levels: ['Junior AE', 'Senior AE'], adds: ['project'], lead: '' },
@@ -904,9 +904,9 @@ var Demo = (function () {
       ['bima', 'Bima Wicaksono', 'Finance manager', 'hq', 'uxuuuu', '2020-08-03', 'Manager'],
       ['andi', 'Andi Firmansyah', 'Finance supervisor', 'hq', 'uuuuuu', '2022-03-21', 'Specialist / SPV'],
       ['putri', 'Putri Anjani', 'Office officer', 'hq', 'uuuuuu', '2024-01-08', 'Officer'],
-      ['ratna', 'Ratna Dewanti', 'Principal consultant', 'consultant', 'uuaauu', '2020-09-14', 'G1'],
+      ['ratna', 'Ratna Dewanti', 'Principal consultant', 'consultant', 'uuaauu', '2020-09-14', 'G3'],
       ['laras', 'Laras Puspita', 'Senior consultant', 'consultant', 'uuuuuu', '2021-02-15', 'G2'],
-      ['tiara', 'Tiara Maheswari', 'Consultant', 'consultant', 'uuuuuu', '2023-09-11', 'G3'],
+      ['tiara', 'Tiara Maheswari', 'Consultant', 'consultant', 'uuuuuu', '2023-09-11', 'G1'],
       ['wulan', 'Wulan Safitri', 'Senior account executive', 'ae', 'uuuuuu', '2022-01-10', 'Senior AE'],
       ['reza', 'Reza Kurniawan', 'Junior account executive', 'ae', 'uuuuuu', '2024-08-05', 'Junior AE'],
       ['yoga', 'Yoga Saputra', 'Program director', 'research', 'uuuuuu', '2021-05-10', 'Program Director'],
@@ -1009,7 +1009,7 @@ var Demo = (function () {
     [['Fieldwork stand-up', 0, '15:00', 'Meeting room 2', 0, 'yoga', ['laras', 'nadine', 'fajar'], '', 'Planned'], ['AR prototype review', 2, '10:00', 'https://meet.google.com/', 2, 'ratna', ['wulan', 'reza', 'arga', 'laras'], '', 'Planned'], ['Monthly all hands', 6, '09:30', 'Main hall', null, 'raka', ['galih', 'dimas', 'sekar', 'bima', 'andi', 'putri', 'ratna', 'laras', 'tiara', 'yoga', 'nadine', 'fajar', 'citra', 'arga', 'wulan', 'reza', 'intan'], '', 'Planned'], ['Survey kickoff', -7, '13:00', 'Meeting room 1', 0, 'laras', ['yoga', 'nadine', 'fajar'], 'Sample stays at 1.200 people. Fajar confirms the Medan team by Friday. Nadine shares the data template.', 'Done']]
       .forEach(function (m, i) { db.meetings.push({ id: 'MTG-00' + (i + 1), title: m[0], date: add(today, m[1]), time: m[2], place: m[3], projectId: m[4] == null ? '' : db.projects[m[4]].id, host: id(m[5]), invited: m[6].map(id), code: String(482913 + i * 1177), present: m[8] === 'Done' ? [id(m[5]), id('yoga'), id('fajar')] : [], minutes: m[7], status: m[8] }); });
 
-    db.audit = [{ id: 'A001', at: stamp(-9), by: id('dimas'), action: 'Changed rules', target: '', detail: 'leaveQuota, medicalQuota' }, { id: 'A002', at: stamp(-7), by: id('dimas'), action: 'Edited person', target: id('ratna'), detail: 'hr:user finance:user project:approval report:approval settings:user payroll:user level:G1' }, { id: 'A003', at: stamp(-4), by: id('wulan'), action: 'Submitted', target: '', detail: 'AR headset rental' }];
+    db.audit = [{ id: 'A001', at: stamp(-9), by: id('dimas'), action: 'Changed rules', target: '', detail: 'leaveQuota, medicalQuota' }, { id: 'A002', at: stamp(-7), by: id('dimas'), action: 'Edited person', target: id('ratna'), detail: 'hr:user finance:user project:approval report:approval settings:user payroll:user level:G3' }, { id: 'A003', at: stamp(-4), by: id('wulan'), action: 'Submitted', target: '', detail: 'AR headset rental' }];
     db.dirty = [];
     return db;
   }
@@ -1064,7 +1064,7 @@ if (typeof module !== 'undefined') module.exports = Demo;
 /** Web demo backend: the real rulebook, invented data, kept in this browser only. */
 var Mock = (function () {
   'use strict';
-  var KEY = 'mores-ecosystem-demo-4', memory = '';
+  var KEY = 'mores-ecosystem-demo-5', memory = '';
   function build() { return Demo.build(today()); }
   function today() { var d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
   function read() {
@@ -1500,7 +1500,7 @@ var Mock = (function () {
     V = null; document.documentElement.dataset.theme = 'dark'; document.documentElement.dataset.size = 'normal';
     var P = Mock.people(), at = function (k) { return P.filter(function (p) { return p.id === k + '@demo.example'; })[0]; }, line = function (k, d) { var p = at(k); return p && p.active ? '<button type="button" class="line" data-a="enter" data-v="' + esc(p.id) + '"><span class="av a' + ['consultant', 'research', 'creative', 'ae', 'hq'].indexOf(p.team) + '">' + esc(initials(p.name)) + '</span><span class="grow"><strong>' + esc(p.name) + '</strong><span class="small mute">' + d + '</span></span></button>' : ''; };
     app.innerHTML = poster('<h2 style="font-size:1.375rem">Who are you today?</h2><p class="mute" style="margin:.25rem 0 1.25rem">The live app signs you in with your company Google account. This demo lets you step in at any level.</p>' +
-      '<div class="half">' + [['Admin and BOD', [['dimas', 'Admin, reviews every transaction'], ['raka', 'BOD, signs money and leave'], ['galih', 'BOD, the second signature']]], ['Approval', [['bima', 'Finance manager'], ['sekar', 'HR manager, prepares payroll'], ['ratna', 'Project approver, consultant G1']]], ['HQ Team', [['putri', 'Officer'], ['andi', 'Specialist / SPV']]], ['Consultant Team', [['laras', 'G2, project manager'], ['tiara', 'G3, project manager']]], ['AE / Marcom Team', [['wulan', 'Senior AE'], ['reza', 'Junior AE']]], ['Research Team', [['yoga', 'Program Director'], ['nadine', 'Research Officer']]], ['Creative Team', [['citra', 'Head of Creative'], ['arga', 'Creative Specialist'], ['intan', 'Junior Creative']]]].map(function (g) { return '<div><h3>' + g[0] + '</h3>' + g[1].map(function (x) { return line(x[0], x[1]); }).join('') + '</div>'; }).join('') + '</div>' +
+      '<div class="half">' + [['Admin and BOD', [['dimas', 'Admin, reviews every transaction'], ['raka', 'BOD, signs money and leave'], ['galih', 'BOD, the second signature']]], ['Approval', [['bima', 'Finance manager'], ['sekar', 'HR manager, prepares payroll'], ['ratna', 'Project approver, consultant G3']]], ['HQ Team', [['putri', 'Officer'], ['andi', 'Specialist / SPV']]], ['Consultant Team', [['laras', 'G2, project manager'], ['tiara', 'G1, project manager']]], ['AE / Marcom Team', [['wulan', 'Senior AE'], ['reza', 'Junior AE']]], ['Research Team', [['yoga', 'Program Director'], ['nadine', 'Research Officer']]], ['Creative Team', [['citra', 'Head of Creative'], ['arga', 'Creative Specialist'], ['intan', 'Junior Creative']]]].map(function (g) { return '<div><h3>' + g[0] + '</h3>' + g[1].map(function (x) { return line(x[0], x[1]); }).join('') + '</div>'; }).join('') + '</div>' +
       '<br><button type="button" class="btn sm" data-a="reset">Start over with fresh demo data</button>');
   }
   function denied(r) { app.innerHTML = poster('<h2 style="font-size:1.375rem">You are not in yet</h2><p style="margin:.5rem 0">' + esc(r.message) + '</p>' + (r.email ? '<p class="mute">Signed in as ' + esc(r.email) + '. Ask a settings admin to add this address, then reload.</p>' : '')); }
