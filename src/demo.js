@@ -69,6 +69,49 @@ var Demo = (function () {
     db.dirty = [];
     return db;
   }
-  return { build: build };
+
+  /** The same sheets the Mores apps keep, with invented rows. Mores.read() turns them into records. */
+  var CODES = ['STC90001', 'STC90002', 'INF90003', 'STC90004', 'INH90005'];
+  function sheets(today) {
+    var id = function (k) { return k + '@demo.example'; }, stamp = function (n) { return new Date(Date.parse(Core.addDays(today, n) + 'T03:20:00Z')); };
+    var list = [['STC90001', 'Regional perception survey', 'Nusantara Institute', 'Stracom', '02. On Going'], ['STC90002', 'Brand reputation audit', 'Bahari Logistics', 'Stracom', '02. On Going'], ['INF90003', 'Museum AR experience', 'Kota Tua Heritage', 'Infra', '02. On Going'], ['STC90004', 'Public health campaign', 'Sehat Bersama', 'Stracom', '02. On Going'], ['INH90005', 'Annual insight report', 'Mores internal', 'In House', '02. On Going'], ['STC90006', 'Harbour visitor study', 'Teluk Biru Port', 'Stracom', '01. Prospectus'], ['INF90007', 'Bus terminal feasibility', 'Kota Lestari', 'Infra', '01. Prospectus'], ['INF80001', 'Water supply review', 'Tirta Makmur', 'Infra', '03. Portfolio']];
+    var full = function (c) { var p = list.filter(function (x) { return x[0] === c; })[0]; return p ? c + ' - ' + p[2] + ' - ' + p[1] : c; };
+    var head = ['Timestamp Pengajuan', 'Email Pengaju', 'ID Pengajuan', 'Nama', 'Jenis Pengajuan', 'Total', 'Ceklis Pernyataan', 'Auth Token'];
+    for (var n = 1; n <= 5; n++) head.push('Status L' + n, 'Timestamp L' + n, 'Signer Email L' + n, 'Catatan L' + n, 'Tanda Tangan L' + n);
+    head = head.concat(['QR Code Link', 'Generated PDF Form', 'Generated PDF Form (File Name)', 'Overall Status']);
+    var data = [head], items = [['ID Pengajuan', 'Proyek', 'Kategori Transaksi', 'Deskripsi', 'Nominal', 'Qty', 'Total Sub Item', 'Bukti Transaksi/Lampiran', 'Bukti Transfer (URL)', 'Status Transfer']], who = {};
+    var users = [['Email', 'Nama', 'Divisi', 'Posisi/Jabatan', 'Finance Page?']].concat(build(today).users.map(function (u) { who[u.id] = u.name; return [u.id, u.name, u.id === id('raka') || u.id === id('galih') ? 'BOD' : 'Operation', u.title, u.id === id('bima')]; }), [[id('dewi'), 'Dewi Anggraini', 'Operation', 'Office coordinator', false]]);
+    function add(n, age, by, type, state, lines) {
+      var rid = (type === 'Office Allocation' ? 'OFF' : type === 'Reimbursement' ? 'RMB' : 'PRJ') + '/' + today.slice(2, 4) + '/' + ('00' + n).slice(-3), total = 0, row = [];
+      lines.forEach(function (l) { total += l[3]; items.push([rid, full(l[0]), l[1], l[2], l[3], 1, l[3], '', '', state === 'Paid' ? 'Transferred' : '']); });
+      row = [stamp(age), id(by), rid, who[id(by)], type, total, true, ''];
+      var bod = 'Pending Level 2 BOD (' + id('raka') + ', ' + id('galih') + ')', half = 'Pending Level 2 BOD (' + id('galih') + ')';
+      var L = { L1: [['Pending (Level 1)']], L2: [['Approved', 'bima', ''], [bod]], Half: [['Approved', 'bima', ''], [half, 'raka', 'Agreed, within scope.']], Rejected: [['Rejected', 'bima', 'Please attach the itemised invoice and send it again.']], Approved: [['Approved', 'bima', ''], ['Approved', 'galih', '']], Paid: [['Approved', 'bima', ''], ['Approved', 'raka', '']] }[state];
+      for (var i = 0; i < 5; i++) { var s = L[i]; row.push(s ? s[0] : '', s && s[1] ? stamp(age + 1) : '', s && s[1] ? id(s[1]) : '', s && s[2] || '', ''); }
+      data.push(row.concat(['', '', '', { L1: 'Pending (Level 1)', L2: bod, Half: half, Paid: 'Approved' }[state] || state]));
+    }
+    add(1, -40, 'fajar', 'Project Allocation', 'Paid', [['STC90001', 'Fieldwork', 'Enumerator fees, batch 1', 92e6]]);
+    add(2, -24, 'laras', 'Project Allocation', 'Paid', [['STC90001', 'Travel', 'Flights to Makassar and Medan', 194e5], ['STC90001', 'Travel', 'Lodging, 6 nights', 9e6]]);
+    add(3, -15, 'tiara', 'Project Allocation', 'Approved', [['STC90002', 'Tools', 'Media monitoring, 3 months', 57e6]]);
+    add(4, -12, 'nadine', 'Project Allocation', 'Approved', [['STC90001', 'Tools', 'Online panel licence', 385e5]]);
+    add(5, -9, 'citra', 'Project Allocation', 'Rejected', [['STC90004', 'Production', 'Studio day, reshoot', 165e5]]);
+    add(6, -6, 'arga', 'Office Allocation', 'Approved', [['Office', 'Office', 'Render workstation repair', 42e5]]);
+    add(7, -4, 'wulan', 'Project Allocation', 'Half', [['INF90003', 'Production', 'AR headset rental', 125e6]]);
+    add(8, -3, 'laras', 'Reimbursement', 'L1', [['STC90001', 'Travel', 'Taxi and tolls, client visits', 86e4]]);
+    add(9, -1, 'laras', 'Project Allocation', 'L2', [['STC90001', 'Fieldwork', 'Enumerator fees, batch 2', 74e6]]);
+    var steps = [['Jenis Pengajuan', 'Level', 'Email']];
+    ['Project Allocation', 'Office Allocation', 'Reimbursement'].forEach(function (t) { steps.push([t, 1, id('bima')], [t, 2, id('raka')], [t, 2, id('galih')]); });
+    return { requests: data, items: items, users: users, approvals: steps, general: [['Sheetcode', 'Key', 'Value']], projects: [[], ['', 'ID', 'Project Name', 'Client', 'Subclient', 'Desk/Divisi', 'Year', 'Status']].concat(list.map(function (p) { return ['', p[0], p[1], p[2], '', p[3], today.slice(0, 4), p[4]]; })) };
+  }
+  /** This app's own records when it fronts the Mores App: only what Mores does not keep. */
+  function front(today) {
+    var db = build(today), code = {};
+    db.projects.forEach(function (p, i) { code[p.id] = p.id = CODES[i]; });
+    var old = build(today).projects.map(function (p) { return p.id; }), to = function (x) { x.projectId = CODES[old.indexOf(x.projectId)] || ''; };
+    db.requests = db.requests.filter(function (r) { return r.type === 'budget'; }); db.requests.forEach(to); db.invoices.forEach(to);
+    db.audit = db.audit.filter(function (a) { return a.action !== 'Changed rules'; });
+    return db;
+  }
+  return { build: build, front: front, sheets: sheets };
 })();
 if (typeof module !== 'undefined') module.exports = Demo;

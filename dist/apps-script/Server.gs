@@ -43,6 +43,7 @@ function api(action, payload) {
   try {
     var ss = SpreadsheetApp.openById(id), store = load_(ss);
     db = store.db;
+    db.mores = mores_();
     result = Core.handle(db, email, action, payload, clock_());
     if (result.ok && db.dirty.length) { saveRows_(ss, store.index, db.dirty); SpreadsheetApp.flush(); }
   } finally {
@@ -51,6 +52,30 @@ function api(action, payload) {
   if (result.ok && result.id) request = Core.find(db.requests, result.id);
   if (request && Core.setting(db, 'emailNotices')) notify_(db, request, email);
   return JSON.parse(JSON.stringify(result));
+}
+
+/**
+ * When Script Properties name the Mores sheets, this app becomes the front of the Mores App. Read only.
+ * Any failure is reported in the app instead of quietly showing empty lists.
+ */
+function mores_() {
+  var p = PropertiesService.getScriptProperties().getProperties();
+  if (!p.MORES_FINANCE_SHEET) return undefined;
+  var out;
+  try {
+    var finance = SpreadsheetApp.openById(p.MORES_FINANCE_SHEET), rows = function (ss, name) {
+      var sheet = ss.getSheetByName(name);
+      if (!sheet) throw new Error('The Mores sheet "' + name + '" was not found.');
+      return sheet.getDataRange().getValues();
+    };
+    out = Mores.read({
+      requests: rows(finance, 'Data'), items: rows(finance, 'Item Details'), users: rows(finance, 'Config_UserAccess'),
+      approvals: rows(finance, 'Config_ApprovalLevel'), general: rows(finance, 'Config_General'),
+      projects: rows(SpreadsheetApp.openById(p.MORES_PROJECT_SHEET), 'Project List')
+    });
+  } catch (e) { console.error('Mores link: ' + e.message); out = { problem: e.message }; }
+  out.links = { app: p.MORES_APP_URL || '', finance: p.MORES_FINANCE_URL || '' };
+  return out;
 }
 
 function clock_() {

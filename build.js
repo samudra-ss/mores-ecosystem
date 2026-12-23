@@ -7,8 +7,10 @@ const page = scripts => read('src/app.html').replace('/*__CSS__*/', () => css).r
 const out = (p, s) => { fs.mkdirSync(path.dirname(R(p)), { recursive: true }); fs.writeFileSync(R(p), s); console.log(p, Math.round(s.length / 1024) + ' KB'); };
 const core = read('src/core.js');
 out('dist/apps-script/Core.gs', core);
+const mores = read('src/mores.js');
+out('dist/apps-script/Mores.gs', mores);
 out('dist/apps-script/Server.gs', read('src/Server.gs'));
 out('dist/apps-script/appsscript.json', read('src/appsscript.json'));
 out('dist/apps-script/Index.html', page([core, app]));
-out('desktop/app/MORES-Ecosystem.html', page([core, read('src/demo.js'), read('src/mock.js'), app]));
+out('desktop/app/MORES-Ecosystem.html', page([core, mores, read('src/demo.js'), read('src/mock.js'), app]));
 fs.copyFileSync(R('assets/mores.ico'), R('desktop/app/mores.ico'));

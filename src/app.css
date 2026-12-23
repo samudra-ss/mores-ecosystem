@@ -41,7 +41,7 @@ svg.i{width:1.25rem;height:1.25rem;flex:none;fill:none;stroke:currentColor;strok
 .metric{display:flex;flex-direction:column;gap:.125rem;padding:1.125rem 1.25rem;border:0;border-radius:1rem;color:var(--on);text-align:left;min-height:9.25rem}
 .metric b{font-size:2.125rem;line-height:1.1;font-weight:700;letter-spacing:-.03em;margin-top:1rem}.metric .lab{font-weight:650;display:flex;justify-content:space-between}.metric .sub{font-size:.8125rem;color:#33393f}
 .metric .bar{background:#0002}.metric .bar i{background:var(--on)}
-button.metric:hover{filter:brightness(1.05)}
+a.metric,a.btn,.choice a{text-decoration:none}.metric.tile b{font-size:1.75rem}button.metric:hover,a.metric:hover{filter:brightness(1.05)}
 .lilac{background:var(--lilac)}.mint{background:var(--mint)}.peach{background:var(--peach)}.sky{background:var(--sky)}
 .bar{display:flex;height:.5rem;border-radius:.25rem;background:var(--raise);overflow:hidden;margin-top:.5rem}.bar i{display:block;background:var(--cyan);border-radius:.25rem}.bar i.held{opacity:.4;border-radius:0 .25rem .25rem 0}.bar i.over{background:var(--bad)}
 .seg{display:flex;gap:2px;height:1.5rem;margin:.25rem 0 1rem}.seg i{border-radius:.25rem}
@@ -74,7 +74,7 @@ dialog form,dialog .in{display:grid;gap:1rem;padding:1.375rem}.f{display:grid;ga
 .err{color:var(--bad);font-weight:600}.err:empty{display:none}.check{display:flex;align-items:center;gap:.625rem;min-height:2.25rem}
 .pickp{display:grid;grid-template-columns:1fr 1fr;max-height:12rem;overflow:auto;border:1px solid var(--line);border-radius:.625rem;padding:.25rem .75rem}
 .bl{display:grid;grid-template-columns:9rem minmax(0,1fr) 9rem 2.75rem;gap:.5rem}
-.choice{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}.choice button{display:grid;gap:.25rem;padding:1rem;border:0;border-radius:.875rem;color:var(--on);text-align:left;font-weight:650}.choice small{font-weight:500;color:#33393f}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}.choice button,.choice a{display:grid;gap:.25rem;padding:1rem;border:0;border-radius:.875rem;color:var(--on);text-align:left;font-weight:650}.choice small{font-weight:500;color:#33393f}
 #toast{position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%);padding:.75rem 1.125rem;border-radius:.75rem;background:var(--ink);color:var(--bg);font-weight:600;z-index:9;max-width:calc(100vw - 2rem)}#toast:empty{display:none}
 .radio{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.75rem}.radio button{padding:1rem;border:1px solid var(--line);border-radius:.875rem;background:var(--bg);font-weight:600}.radio button[aria-pressed=true]{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
 

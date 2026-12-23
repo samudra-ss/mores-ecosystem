@@ -97,6 +97,30 @@ var Core = (function () {
     insert(db, 'audit', { id: nextId(db.audit, 'A'), at: clock.now, by: by, action: action, target: target || '', detail: detail || '' });
   }
 
+  // ---------- connected to the Mores App ----------
+  // db.mores is set when this app fronts the existing Mores apps. They keep owning these records,
+  // so filing them here is refused: two books would mean two balances.
+  var STAYS_IN_MORES = { submitLeave: 1, submitMedical: 1, submitFinance: 1, markPaid: 1 };
+  function moresProject(db, id) { return db.mores ? find(db.mores.projects || [], id) : null; }
+  function moresMoney(db, me, p) {
+    var out = { spent: 0, waiting: 0, spending: [], closed: { count: 0, amount: 0 } };
+    if (db.mores.problem) { out.problem = true; return out; }
+    Mores.charged(db.mores, p.id).forEach(function (x) {
+      var r = x.request;
+      if (r.status === 'Pending') out.waiting += x.line.amount; else out.spent += x.line.amount;
+      // Project money viewers get totals. Line details stay with the people Mores lets open the request.
+      if (Mores.mayOpen(db.mores, r, me.id)) out.spending.push({ id: r.id, title: x.line.item || r.category, category: x.line.category, amount: x.line.amount, status: r.status, owner: r.owner, at: r.createdAt });
+      else { out.closed.count++; out.closed.amount += x.line.amount; }
+    });
+    out.spending.sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+    return out;
+  }
+  function moresRequest(m, r, email) {
+    return { id: r.id, type: 'finance', ext: true, owner: r.owner, title: r.title, category: r.category, amount: r.amount, start: r.start, end: r.start, days: 0, createdAt: r.createdAt, status: r.status, link: r.link,
+      lines: r.lines, levels: r.levels, waitingFor: r.pending, canDecide: Mores.mayDecide(r, email), canCancel: false, canPay: false,
+      projectName: r.lines.map(function (l) { return l.project; }).filter(function (n, i, all) { return n && all.indexOf(n) === i; }).join('; ') };
+  }
+
   // ---------- shared facts ----------
   function quota(db, user, kind) {
     var own = kind === 'leave' ? user.leaveQuota : user.medicalQuota;
@@ -200,6 +224,7 @@ var Core = (function () {
 
     submitBudget: function (db, me, p, clock) {
       var pr = find(db.projects, p.projectId);
+      if (db.mores && db.mores.problem) fail('The Mores sheets cannot be read right now, so spending cannot be checked. Try again later.');
       if (!pr || !editsProject(db, me, pr)) fail('Only the consultants on this project can set its budget.');
       if (db.requests.some(function (r) { return r.type === 'budget' && r.projectId === pr.id && r.status === 'Pending'; })) fail('A budget for this project is already waiting for approval.');
       if (!Array.isArray(p.lines) || !p.lines.length || p.lines.length > 40) fail('Add between 1 and 40 budget lines.');
@@ -239,12 +264,18 @@ var Core = (function () {
       var row = p.id ? find(db.projects, p.id) : null;
       if (p.id && (!row || !editsProject(db, me, row))) fail('You cannot edit this project.');
       if (!p.id && !runsProjects(db, me)) fail('Only consultants and project approvers can add projects.');
+      var source = moresProject(db, p.id || p.code);
+      if (db.mores && !p.id) {
+        if (!source) fail('Choose a project from the Mores project list.');
+        if (find(db.projects, source.id)) fail('That project is already set up here.');
+      }
+      if (source) { p.name = source.name.slice(0, 120); p.client = (source.client || 'Not set').slice(0, 120); }
       var lead = String(p.lead || me.id), members = Array.isArray(p.members) ? p.members.map(String) : [];
       members.concat(lead).forEach(function (id) { var u = find(db.users, id); if (!u || (!u.active && !(row && (row.lead === id || row.members.indexOf(id) >= 0)))) fail('Someone on the team list is not an active user.'); });
       var v = { name: text(p.name, 'Project name', 120), client: text(p.client, 'Client', 120), status: pick(p.status, PROJECT_STATUS, 'status'), lead: lead, members: members.filter(function (m, i) { return m !== lead && members.indexOf(m) === i; }), start: date(p.start, 'Start date'), end: date(p.end, 'End date'), value: amount(p.value, 'Contract value', true), progress: amount(p.progress, 'Progress', true) };
       if (v.end < v.start) fail('The end date is before the start date.');
       if (v.progress > 100) fail('Progress goes from 0 to 100.');
-      if (!row) { row = { id: nextId(db.projects, 'PRJ' + clock.today.slice(2, 4) + '-'), budget: [], createdAt: clock.now }; db.projects.push(row); }
+      if (!row) { row = { id: source ? source.id : nextId(db.projects, 'PRJ' + clock.today.slice(2, 4) + '-'), budget: [], createdAt: clock.now }; db.projects.push(row); }
       for (var k in v) row[k] = v[k];
       touch(db, 'projects', row);
       log(db, clock, me.id, p.id ? 'Edited project' : 'Added project', row.id, row.name);
@@ -302,6 +333,22 @@ var Core = (function () {
       log(db, clock, me.id, 'Changed teams', '', teams.map(function (t) { return t.name; }).join(', '));
     },
 
+    /** Adds everyone in the Mores finance access list who is not here yet, with the lowest role on every menu. */
+    importPeople: function (db, me, p, clock) {
+      if (!has(me, 'settings', 'admin')) fail('Only a settings admin can add people.');
+      if (!db.mores || db.mores.problem) fail('The Mores sheets are not available right now.');
+      var teams = setting(db, 'teams'), rest = find(teams, 'hq') || teams.filter(function (t) { return !t.runsProjects; })[0] || teams[0], added = [];
+      Object.keys(db.mores.users).forEach(function (e) {
+        if (find(db.users, e) || !/^[^\s@"'<>]+@[^\s@"'<>]+\.[^\s@"'<>]+$/.test(e)) return;
+        var u = db.mores.users[e], access = {}; MODULES.forEach(function (m) { access[m] = 'user'; });
+        var team = teams.filter(function (t) { return t.name.toLowerCase().replace(/ team$/, '') === u.division.toLowerCase(); })[0] || rest;
+        insert(db, 'users', { id: e, name: u.name.slice(0, 80), title: u.title.slice(0, 80), team: team.id, joined: '', active: true, leaveQuota: '', medicalQuota: '', access: access, prefs: {} });
+        added.push(e);
+      });
+      if (!added.length) fail('Everyone in the Mores list is already here.');
+      log(db, clock, me.id, 'Added people from Mores', '', added.join(', '));
+    },
+
     /** Each menu's own admin owns its rules. */
     saveRules: function (db, me, p, clock) {
       var changed = [];
@@ -325,7 +372,7 @@ var Core = (function () {
 
     var people = db.users.filter(function (u) { return u.active || admin; }).map(function (u) {
       var off = db.requests.filter(function (r) { return r.type === 'leave' && r.owner === u.id && r.status === 'Approved' && r.start <= clock.today && r.end >= clock.today; })[0];
-      var out = { id: u.id, name: u.name, title: u.title, team: u.team, joined: u.joined, status: !u.active ? 'Inactive' : off ? 'On leave' : 'Working', until: off ? off.end : '', projects: db.projects.filter(function (p) { return p.status !== 'Closed' && onProject(p, u); }).length };
+      var out = { id: u.id, name: u.name, title: u.title, team: u.team, joined: u.joined, status: !u.active ? 'Inactive' : db.mores ? 'Active' : off ? 'On leave' : 'Working', until: off ? off.end : '', projects: db.projects.filter(function (p) { return p.status !== 'Closed' && onProject(p, u); }).length };
       out.role = ROLES[Math.max.apply(null, MODULES.map(function (m) { return rank((u.access || {})[m] || 'user'); }))];
       if (admin) { out.active = u.active; out.access = u.access; out.leaveQuota = u.leaveQuota; out.medicalQuota = u.medicalQuota; }
       return out;
@@ -343,7 +390,12 @@ var Core = (function () {
         if (p && r.type === 'finance' && r.status === 'Pending' && p.budget.length && seesMoney(db, me, p)) o.budgetLeft = sum(p.budget, 'amount') - sum(spending(db, p).filter(function (x) { return x.id !== r.id && x.status !== 'Pending'; }), 'amount');
       }
       return o;
-    }).sort(function (a, b) { return a.createdAt < b.createdAt ? 1 : -1; });
+    });
+    if (db.mores) {
+      requests = requests.filter(function (r) { return r.type === 'budget'; });
+      if (!db.mores.problem) requests = requests.concat(db.mores.requests.filter(function (r) { return Mores.mayOpen(db.mores, r, me.id); }).map(function (r) { return moresRequest(db.mores, r, me.id); }));
+    }
+    requests.sort(function (a, b) { return a.createdAt < b.createdAt ? 1 : -1; });
 
     var projects = db.projects.filter(function (p) { return seesProject(me, p) || has(me, 'finance', 'approval'); }).map(function (p) {
       var o = { id: p.id, name: p.name, client: p.client, status: p.status, lead: p.lead, members: p.members, start: p.start, end: p.end, progress: p.progress, mine: onProject(p, me), canEdit: editsProject(db, me, p) };
@@ -353,6 +405,7 @@ var Core = (function () {
           spending: s.map(function (r) { return { id: r.id, title: r.title, category: r.category, amount: r.amount, status: r.status, owner: r.owner, at: r.createdAt }; }),
           invoices: db.invoices.filter(function (i) { return i.projectId === p.id; }).sort(function (a, b) { return a.due < b.due ? -1 : 1; }),
           budgetPending: db.requests.some(function (r) { return r.type === 'budget' && r.projectId === p.id && r.status === 'Pending'; }) };
+        if (db.mores) { var live = moresMoney(db, me, p); for (var k in live) o.money[k] = live[k]; }
       }
       return o;
     });
@@ -368,8 +421,17 @@ var Core = (function () {
       lists: { leave: LEAVE_TYPES, medical: MEDICAL_TYPES, finance: FINANCE_TYPES, budget: BUDGET_TYPES, project: PROJECT_STATUS, invoice: INVOICE_STATUS, modules: MODULES, roles: ROLES }
     };
     if (view.me.can.seeCompany) view.company = db.users.filter(function (u) { return u.active; }).map(function (u) {
-      return { id: u.id, leave: balance(db, u, 'leave', year), medical: balance(db, u, 'medical', year), projects: db.projects.filter(function (p) { return p.status !== 'Closed' && onProject(p, u); }).length };
+      return { id: u.id, leave: db.mores ? null : balance(db, u, 'leave', year), medical: db.mores ? null : balance(db, u, 'medical', year), projects: db.projects.filter(function (p) { return p.status !== 'Closed' && onProject(p, u); }).length };
     });
+    if (db.mores) {
+      var m = db.mores, bad = !!m.problem, names = {};
+      view.me.leave = view.me.medical = null; view.off = [];
+      requests.forEach(function (r) { if (r.ext) [r.owner].concat(r.waitingFor).concat(r.levels.reduce(function (a, l) { return a.concat(l.by); }, [])).forEach(function (e) { if (m.users[e]) names[e] = m.users[e].name; }); });
+      view.mores = { links: m.links || {}, names: names, finance: !bad && Mores.isFinance(m, me.id), approver: !bad && Mores.isApprover(m, me.id) };
+      if (bad) view.mores.problem = admin ? m.problem : 'The Mores sheets cannot be read right now. Finance and project spending are hidden until an admin fixes the connection.';
+      if (!bad && view.me.can.addProject) view.mores.projects = m.projects.filter(function (p) { return p.status !== 'Portfolio' && !/tolak|batal/i.test(p.status) && !find(db.projects, p.id); }).reverse();
+      if (!bad && admin) view.mores.toImport = Object.keys(m.users).filter(function (e) { return !find(db.users, e); }).length;
+    }
     if (has(me, 'settings', 'approval')) view.audit = db.audit.slice(-200).reverse();
     return view;
   }
@@ -380,6 +442,7 @@ var Core = (function () {
       var me = find(db.users, String(email || '').trim().toLowerCase());
       if (!me || !me.active) return { ok: false, denied: true, message: 'This Google account is not registered in the app yet.', email: email || '' };
       if (!Object.prototype.hasOwnProperty.call(ACTIONS, action)) fail('Unknown action.');
+      if (db.mores && STAYS_IN_MORES[action]) fail('This is still filed in the Mores App, so there is only one record of it.');
       var touched = ACTIONS[action](db, me, payload || {}, clock);
       return { ok: true, view: viewFor(db, me, clock), id: touched && touched.id };
     } catch (e) {

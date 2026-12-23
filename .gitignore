@@ -3,3 +3,5 @@ node_modules/
 .clasprc.json
 .env
 .DS_Store
+# Names the real company sheets
+connect/

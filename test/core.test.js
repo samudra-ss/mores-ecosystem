@@ -81,7 +81,7 @@ test('Google adapter: identity from Google, text-only cells, survives a round tr
     getDataRange: () => ({ getValues: () => { const w = d[0].length; return d.map(r => Array.from({ length: w }, (_, i) => r[i] ?? '')); } }),
     getRange: (r, c, h, w) => ({ setValues(v) { v.forEach((row, i) => d[r - 1 + i] = row.map(x => { if (typeof x === 'string' && x[0] === "'") return x.slice(1); assert.ok(r === 1 || x === '', 'unprotected cell: ' + x); return x; })); return this; }, setFontWeight() { return this; } }) }; return s; };
   const ss = { getSheets: () => [sheet()], insertSheet: n => sheet().setName(n), getSheetByName: n => sheets[n], getId: () => 'DB', getUrl: () => 'u' };
-  const ctx = vm.createContext({ console: { log() {}, error() {} }, SpreadsheetApp: { create: () => ss, openById: () => ss, flush() {} }, PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k], setProperty: (k, v) => props[k] = v }) },
+  const ctx = vm.createContext({ console: { log() {}, error() {} }, SpreadsheetApp: { create: () => ss, openById: () => ss, flush() {} }, PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k], getProperties: () => props, setProperty: (k, v) => props[k] = v }) },
     Session: { getEffectiveUser: () => ({ getEmail: () => 'Boss@co.example' }), getActiveUser: () => ({ getEmail: () => active }) }, LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
     Utilities: { formatDate: () => T }, ScriptApp: { getService: () => ({ getUrl: () => 'https://app' }) }, MailApp: { sendEmail: m => mails.push(m) }, HtmlService: {} });
   vm.runInContext(fs.readFileSync(__dirname + '/../src/core.js', 'utf8') + fs.readFileSync(__dirname + '/../src/Server.gs', 'utf8'), ctx);
