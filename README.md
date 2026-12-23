@@ -5,8 +5,9 @@ It runs on Google Apps Script with a Google Sheet as the database, like the othe
 
 ## Try the mock-up on Windows
 
-1. Double-click `desktop/Start-MORES.bat`. It needs no install and no internet.
-2. To put an icon on the desktop, run `desktop/Create-Desktop-Shortcut.bat` once.
+Double-click `desktop/Install-MORES.bat`. It needs no install rights, no unzipping and no internet. It puts a MORES Ecosystem icon on the desktop and opens the app. That one file is all you need to pass on.
+
+`desktop/Start-MORES.bat` opens the copy in `desktop/app` without adding an icon.
 
 The first screen switches between two versions: "Front of the Mores App", which is what goes live now, and "Everything in one app", where leave and medical are also kept here.
 
