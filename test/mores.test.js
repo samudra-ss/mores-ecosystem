@@ -54,7 +54,7 @@ test('people from Mores arrive with the lowest role, once, by an admin', () => {
   const db = fresh(); no(db, 'bima', 'importPeople', {}, /admin/);
   assert.equal(view(db, 'dimas').mores.toImport, 1); assert.equal(run(db, 'dimas', 'importPeople', {}).ok, true);
   const u = Core.find(db.users, em('dewi')); assert.ok(Core.MODULES.every(m => u.access[m] === 'user')); assert.equal(u.team, 'hq'); assert.equal(u.bod, false);
-  no(db, 'dimas', 'importPeople', {}, /sudah ada di sini/);
+  no(db, 'dimas', 'importPeople', {}, /already here/);
 });
 test('a changed or missing sheet is reported, never shown as empty', () => {
   const t = Demo.sheets(T); t.requests[0][t.requests[0].indexOf('Overall Status')] = 'Status Akhir';

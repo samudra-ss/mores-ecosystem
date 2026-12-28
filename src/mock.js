@@ -1,7 +1,7 @@
 /** Web demo backend: the real rulebook, invented data, kept in this browser only. */
 var Mock = (function () {
   'use strict';
-  var KEY = 'mores-ecosystem-demo-6', memory = '', files = {};
+  var KEY = 'mores-ecosystem-demo-7', memory = '', files = {};
   function build() { return Demo.build(today()); }
   function today() { var d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
   function read() {
@@ -25,7 +25,7 @@ var Mock = (function () {
     people: function () { return read().users; },
     reset: function () { write(build()); },
     api: function (action, payload) {
-      var db = read(); db.store = store; db.fetch = fetch;
+      var db = read(); db.store = store; db.fetch = fetch; db.events = Demo.events;
       var r = Core.handle(db, Mock.user, action, payload, { now: new Date().toISOString(), today: today() });
       if (r.ok && db.dirty.length) { db.dirty = []; write(db); }
       return JSON.parse(JSON.stringify(r));

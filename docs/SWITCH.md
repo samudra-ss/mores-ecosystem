@@ -13,8 +13,8 @@ Installing this app does not turn the old one off. Keep the old app running unti
 | Gaji & Fee Proyek | The Financier, Payroll, and Human Resource, Payslips | Final figures are pasted in. Payslips are read in the app, not emailed as PDF |
 | Pengajuan Keuangan | The Financier | One document is uploaded. The amount comes off one budget item |
 | Manajemen Proyek | The Project, and The Initiative for Research and Creative | Budget per item, spending and billing |
-| Project Task | The Project, Tasks | Board and comments, no live chat |
-| Agenda & Presensi | The Project, Agenda | Check-in by code instead of QR, minutes included |
+| Project Task | The Project, Kanban board | Drag cards, take a task, comments. No live chat |
+| Agenda & Presensi | Home, and The Project, Agenda | Shows the company's Google calendars. Check-in by code instead of QR, minutes included |
 | Inventaris Aset | Human Resource, Assets | No barcode labels |
 | Laporan & Analitik | The Report | |
 | Database Karyawan | Pengaturan, Orang dan peran | Name, title, team, join date, roles and allowances only |
@@ -25,7 +25,7 @@ Installing this app does not turn the old one off. Keep the old app running unti
 - Family members and outside experts as their own lists
 - Signed PDF forms with QR verification. Approvals carry a drawn signature inside the app, not a certified electronic signature
 - More than one file per request
-- Google Calendar and Meet sync
+- Changes made in Google Calendar do not change a meeting planned here, and no Meet links are created
 - Reminders for ending contracts and payment terms
 - PPh 21 and BPJS calculation
 - Old leave, medical, payroll and trip history. It stays in the old sheets
@@ -36,7 +36,7 @@ If any of these is required by law, an auditor or a client, settle it before you
 
 | When | What | Who |
 |---|---|---|
-| Mon 28 Dec | Install and connect ([DEPLOY.md](DEPLOY.md)). Add people, set BOD, approvers, teams, levels, division leads and project managers, set up the open projects | Settings admin |
+| Mon 28 Dec | Install and connect ([DEPLOY.md](DEPLOY.md)). Share the company calendars with the installing account. Add people, set two admins, BOD, approvers, teams, levels, division leads and project managers, set up the open projects | Settings admin |
 | Mon 28 to Wed 30 Dec | Three to five people sign in and check their projects and submissions. A project manager sends one real budget, and finance and the BOD sign it, on the phones they will really use. Requests, trips, payroll, tasks, agenda and assets stay in the old app until the switch | Pilot group |
 | By Wed 30 Dec | Pengaturan, Aturan: leave days, medical allowance, one-BOD limit, 2027 holidays (below) | HR and finance admins |
 | By Wed 30 Dec | Every running project, every initiative and the office have an approved budget. Enter the full budget: money already spent through the old app comes off the total, not off one item | Project managers, finance, BOD |

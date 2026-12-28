@@ -64,6 +64,25 @@ test('tasks stay inside their project', () => {
   no(db, 'citra', 'moveTask', { id, status: 'Done' }, /cannot move/); ok(db, 'yoga', 'commentTask', { id, text: 'hi' }); ok(db, 'nadine', 'moveTask', { id, status: 'Done' }); no(db, 'nadine', 'moveTask', { id, status: 'Gone' }, /valid status/);
   ok(db, 'intan', 'saveTask', { ...t, projectId: '', assignee: em('intan') }); assert.equal(view(db, 'raka').tasks.some(x => x.id === db.tasks.at(-1).id), false);
 });
+test('a project task nobody has can be taken by anyone on the project, once', () => {
+  const db = fresh(), pid = db.projects[0].id; ok(db, 'laras', 'saveTask', { title: 'Open', projectId: pid, assignee: '', due: '', detail: '' }); const id = db.tasks.at(-1).id;
+  no(db, 'laras', 'saveTask', { title: 'x', projectId: '', assignee: 'ghost' }, /Choose who/); assert.equal(view(db, 'nadine').tasks.find(t => t.id === id).canTake, true); no(db, 'arga', 'takeTask', { id }, /not on its project/);
+  ok(db, 'nadine', 'takeTask', { id }); const t = Core.find(db.tasks, id); assert.equal(t.assignee, em('nadine')); assert.equal(t.status, 'Doing'); no(db, 'fajar', 'takeTask', { id }, /already took/);
+});
+test('job order: only the BOD gives one, the manager answers, and accepting opens the project', () => {
+  const db = fresh(), j = { kind: 'project', name: 'Ferry', client: 'C', division: 'consultant', lead: em('laras'), start: T, end: '2026-09-01', value: 5e6, brief: 'Plan first', sign: SIGN }, last = () => db.joborders.at(-1), n = db.projects.length;
+  for (const w of ['dimas', 'laras', 'ratna', 'bima']) no(db, w, 'saveJob', j, /Only a BOD/); no(db, 'raka', 'saveJob', { ...j, sign: '' }, /signature/); no(db, 'raka', 'saveJob', { ...j, lead: em('raka') }, /someone else/); no(db, 'raka', 'saveJob', { ...j, brief: '' }, /instruction/); no(db, 'raka', 'saveJob', { ...j, kind: 'office' }, /kind of work/);
+  no(db, 'raka', 'saveJob', { ...j, kind: 'initiative', division: 'research' }, /Research or Creative/); no(db, 'raka', 'saveJob', { ...j, kind: 'initiative', lead: em('yoga') }, /division/);
+  ok(db, 'raka', 'saveJob', j); const id = last().id; assert.equal(db.projects.length, n, 'nothing opens before the answer');
+  assert.ok(view(db, 'laras').jobs.some(x => x.id === id && x.canAnswer)); assert.ok(!view(db, 'tiara').jobs.some(x => x.id === id)); assert.equal(run(db, 'tiara', 'signatures', { id }).ok, false); assert.equal(run(db, 'laras', 'signatures', { id }).signs[0], SIGN); assert.ok(!JSON.stringify(view(db, 'laras').jobs).includes(SIGN));
+  no(db, 'tiara', 'answerJob', { id, approve: true }, /not waiting/); no(db, 'laras', 'answerJob', { id, approve: false }, /reason/); ok(db, 'laras', 'answerJob', { id, approve: true });
+  const p = db.projects.at(-1); assert.deepEqual([p.status, p.lead, p.value, p.division], ['Planning', em('laras'), 5e6, 'consultant']); assert.ok(!db.requests.some(r => r.projectId === p.id), 'the BOD already said yes'); no(db, 'laras', 'answerJob', { id, approve: true }, /not waiting/); no(db, 'raka', 'cancelJob', { id }, /withdrawn/);
+  ok(db, 'galih', 'saveJob', { projectId: p.id, lead: em('tiara'), brief: 'Take over', sign: SIGN }); no(db, 'galih', 'saveJob', { projectId: p.id, lead: em('ratna'), brief: 'x', sign: SIGN }, /already has a job order/); ok(db, 'tiara', 'answerJob', { id: last().id, approve: true }); assert.equal(p.lead, em('tiara')); assert.deepEqual(p.members, [em('laras')]);
+  ok(db, 'galih', 'saveJob', { projectId: p.id, lead: em('ratna'), brief: 'x', sign: SIGN }); ok(db, 'raka', 'cancelJob', { id: last().id }); no(db, 'ratna', 'answerJob', { id: last().id, approve: true }, /not waiting/);
+});
+test('project cost by month adds up to what was used', () => {
+  for (const p of view(fresh(), 'raka').projects.filter(p => p.money)) assert.equal(Object.values(p.money.months).reduce((a, b) => a + b, 0), p.money.spent, p.name);
+});
 test('meetings: only the host sees the code, and checking in needs it on the day', () => {
   const db = fresh(), p = { title: 'M', date: '2026-06-16', time: '09:00', place: '', projectId: '', invited: [em('arga'), em('yoga')] };
   no(db, 'tiara', 'saveMeeting', { ...p, invited: [] }, /Invite/); no(db, 'tiara', 'saveMeeting', { ...p, time: '25:00' }, /start time/); no(db, 'tiara', 'saveMeeting', { ...p, date: '2026-06-01' }, /passed/); ok(db, 'tiara', 'saveMeeting', p);

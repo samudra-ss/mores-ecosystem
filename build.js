@@ -7,10 +7,11 @@ const page = scripts => read('src/app.html').replace('/*__CSS__*/', () => css).r
 const out = (p, s) => { fs.mkdirSync(path.dirname(R(p)), { recursive: true }); fs.writeFileSync(R(p), s); console.log(p, Math.round(s.length / 1024) + ' KB'); };
 const core = read('src/core.js');
 out('dist/apps-script/Core.gs', core);
+const lang = read('src/lang.js').replace("'__BAHASA__'", () => JSON.stringify(read('src/bahasa.txt').split('\n').filter(l => l.includes(' => ')).join('\n')));
 const mores = read('src/mores.js');
 out('dist/apps-script/Mores.gs', mores);
 out('dist/apps-script/Server.gs', read('src/Server.gs'));
 out('dist/apps-script/appsscript.json', read('src/appsscript.json'));
-out('dist/apps-script/Index.html', page([core, app]));
-const about = 'Clickable demo of an employee web app with invented people and amounts. Enter as an admin, a BOD member, a finance, HR or project approver, or an employee at any level, each with their own dashboard. Try signed approvals, finance submissions, projects, initiatives, Excel budgets, tasks, meetings, off days, medical claims, business trips, payroll, assets and settings. Frosted glass dashboard on a sky blue background, light or dark, with pastel cards, one Approvals menu, budgets per item and settings in Indonesian.';
-out('dist/demo/index.html', page([core, read('src/demo.js'), read('src/mock.js'), app]).replace('<title>MORES Ecosystem</title>', '<title>MORES Ecosystem demo</title>\n<meta name="claude:search" content="' + about + '">'));
+out('dist/apps-script/Index.html', page([core, lang, app]));
+const about = 'Clickable demo of an employee web app with invented people and amounts. Enter as an admin, a BOD member, a finance, HR or project approver, or an employee at any level, each with their own dashboard. Try signed approvals, job orders from the BOD, finance submissions, projects, initiatives, Excel budgets, a Kanban board, the week agenda, monthly billing and cost charts, off days, medical claims, business trips, payroll, assets and settings. Crystal glass menu bar on a sky blue background, light or dark, in Bahasa Indonesia or English.';
+out('dist/demo/index.html', page([core, read('src/demo.js'), read('src/mock.js'), lang, app]).replace('<title>MORES Ecosystem</title>', '<title>MORES Ecosystem demo</title>\n<meta name="claude:search" content="' + about + '">'));

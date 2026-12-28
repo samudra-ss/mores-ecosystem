@@ -61,19 +61,21 @@ function api(action, payload) {
   var id = PropertiesService.getScriptProperties().getProperty('DB_ID');
   if (!id) return { ok: false, message: 'The app is not set up yet. Run setup() once in the script editor.' };
 
-  var reading = ['view', 'signatures', 'file', 'wallpaper'].indexOf(action) >= 0, lock = LockService.getScriptLock();
+  var reading = ['view', 'signatures', 'file', 'wallpaper', 'calendar'].indexOf(action) >= 0, lock = LockService.getScriptLock();
   if (!reading && !lock.tryLock(20000)) return { ok: false, message: 'Someone else is saving right now. Try again in a moment.' };
   var result, db, request;
   try {
     var ss = SpreadsheetApp.openById(id), store = load_(ss);
     db = store.db;
-    db.mores = mores_(); db.store = store_; db.fetch = fetch_;
+    db.mores = mores_(); db.store = store_; db.fetch = fetch_; db.events = events_; db.pushEvent = pushEvent_;
     result = Core.handle(db, email, action, payload, clock_());
     if (result.ok && db.dirty.length) { saveRows_(ss, store.index, db.dirty); SpreadsheetApp.flush(); }
   } finally {
     if (!reading) lock.releaseLock();
   }
   if (result.ok && result.id) request = Core.find(db.requests, result.id);
+  var job = result.ok && result.id && Core.find(db.joborders, result.id);
+  if (job && Core.setting(db, 'emailNotices')) mail_(job.status === 'Sent' ? [job.lead] : [job.by], email, '[MORES Ecosystem] ' + job.id + ' ' + job.status, job.status === 'Sent' ? job.id + ' is a job order for you.' : job.id + ' is now: ' + job.status + '.');
   if (request && Core.setting(db, 'emailNotices')) notify_(db, request, email);
   return JSON.parse(JSON.stringify(result));
 }
@@ -116,7 +118,51 @@ function upgrade() {
   if (Session.getActiveUser().getEmail().toLowerCase() !== Session.getEffectiveUser().getEmail().toLowerCase()) throw new Error('Run this from the script editor.');
   var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('DB_ID'));
   Object.keys(Core.SCHEMA).forEach(function (name) { addTable_(name, ss.getSheetByName(name) || ss.insertSheet(name)); });
+  CalendarApp.getDefaultCalendar(); // asks for the calendar permission
   console.log('Up to date. Files are kept by ' + DriveApp.getRootFolder().getOwner().getEmail());
+}
+
+/**
+ * Company calendars, read with the account that runs this app. Each one is kept for five minutes, because Google is slow to answer.
+ * Private events show as "Busy". Guest lists are never read.
+ */
+function events_(list, from, to) {
+  var cache = CacheService.getScriptCache(), tz = 'Asia/Jakarta', out = { events: [], failed: [] }, day = function (d) { return Utilities.formatDate(d, tz, 'yyyy-MM-dd'); }, time = function (d) { return Utilities.formatDate(d, tz, 'HH:mm'); };
+  list.forEach(function (c, n) {
+    var key = 'cal:' + from + ':' + to + ':' + c.id, kept = cache.get(key), rows;
+    try {
+      if (kept) rows = JSON.parse(kept);
+      else {
+        var cal = CalendarApp.getCalendarById(c.id); if (!cal) throw new Error('not shared with this account');
+        rows = cal.getEvents(new Date(from + 'T00:00:00+07:00'), new Date(Date.parse(to + 'T00:00:00+07:00') + 864e5)).slice(0, 200).map(function (e) {
+          var all = e.isAllDayEvent(), hide = String(e.getVisibility()) === 'PRIVATE', a = all ? e.getAllDayStartDate() : e.getStartTime(), b = all ? new Date(e.getAllDayEndDate().getTime() - 36e5) : e.getEndTime();
+          return { id: e.getId(), title: hide ? 'Busy' : String(e.getTitle()).slice(0, 160), date: day(a), end: day(b), time: all ? '' : time(a), until: all ? '' : time(b), place: hide ? '' : String(e.getLocation() || '').slice(0, 300) };
+        });
+        try { cache.put(key, JSON.stringify(rows), 300); } catch (e) {} // too big to keep: read it again next time
+      }
+      rows.forEach(function (x) { x.cal = n; out.events.push(x); });
+    } catch (e) { console.error('Calendar ' + c.name + ': ' + e.message); out.failed.push(c.name); }
+  });
+  return out;
+}
+/** Adds, moves or removes a meeting in the company calendar. Nobody is invited or emailed by this. */
+function pushEvent_(calendar, m) {
+  try {
+    var cal = CalendarApp.getCalendarById(calendar), ev = m.eventId ? cal.getEventById(m.eventId) : null;
+    if (m.status === 'Cancelled') { if (ev) ev.deleteEvent(); return ''; }
+    var a = new Date(m.date + 'T' + m.time + ':00+07:00'), b = new Date(a.getTime() + 36e5);
+    if (ev) { ev.setTitle(m.title); ev.setTime(a, b); ev.setLocation(m.place); return m.eventId; }
+    return cal.createEvent(m.title, a, b, { location: m.place }).getId();
+  } catch (e) { console.error('Calendar copy of ' + m.id + ': ' + e.message); return m.eventId; }
+}
+/** Used by Connect.gs: fills in the company calendars once, when none are set. */
+function calendarsOnce_(list) {
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('DB_ID')), store = load_(ss);
+  if (Core.setting(store.db, 'calendars').length) return;
+  var row = Core.find(store.db.settings, 'calendars') || { id: 'calendars' }; row.value = list;
+  saveRows_(ss, store.index, [['settings', row]]);
+  var got = events_(list, clock_().today, clock_().today);
+  console.log(got.failed.length ? 'These calendars are not shared with this account yet: ' + got.failed.join(', ') : 'All ' + list.length + ' calendars can be read.');
 }
 
 function clock_() {
@@ -165,10 +211,13 @@ function saveRows_(ss, index, dirty) {
 
 /** Emails carry the request number only. Amounts and health details stay in the app. */
 function notify_(db, r, actor) {
-  var url = ScriptApp.getService().getUrl(), to = Core.waitingFor(db, r), line = r.id + ' is waiting for your approval.';
+  var to = Core.waitingFor(db, r), line = r.id + ' is waiting for your approval.';
   if (r.status !== 'Pending') { to = [r.owner]; line = r.id + ' is now: ' + r.status + '.'; }
+  mail_(to, actor, '[MORES Ecosystem] ' + r.id + ' ' + r.status, line);
+}
+function mail_(to, actor, subject, line) {
   to = to.filter(function (e) { return e !== actor.toLowerCase(); });
   if (!to.length) return;
-  try { MailApp.sendEmail({ to: to.join(','), subject: '[MORES Ecosystem] ' + r.id + ' ' + r.status, body: line + '\n\nOpen the app: ' + url }); }
-  catch (e) { console.error('Notice not sent for ' + r.id + ': ' + e.message); }
+  try { MailApp.sendEmail({ to: to.join(','), subject: subject, body: line + '\n\nOpen the app: ' + ScriptApp.getService().getUrl() }); }
+  catch (e) { console.error('Notice not sent, ' + subject + ': ' + e.message); }
 }

@@ -26,9 +26,10 @@ var Demo = (function () {
       ['intan', 'Intan Permata', 'Copywriter', 'creative', 'uuuuuu', '2025-02-03', 'Junior Creative']
     ];
     var id = function (k) { return k ? k + '@demo.example' : ''; };
-    var db = { users: U.map(function (u) { return { id: id(u[0]), name: u[1], title: u[2], team: u[3], joined: u[5], active: true, leaveQuota: '', medicalQuota: '', access: acc.apply(null, u[4].split('')), prefs: {}, level: u[6] === 'BOD' ? '' : u[6], bod: u[6] === 'BOD' }; }), requests: [], projects: [], invoices: [], payruns: [], payslips: [], assets: [], tasks: [], meetings: [], settings: [], audit: [], dirty: [] };
+    var db = { users: U.map(function (u) { return { id: id(u[0]), name: u[1], title: u[2], team: u[3], joined: u[5], active: true, leaveQuota: '', medicalQuota: '', access: acc.apply(null, u[4].split('')), prefs: {}, level: u[6] === 'BOD' ? '' : u[6], bod: u[6] === 'BOD' }; }), requests: [], projects: [], invoices: [], payruns: [], payslips: [], assets: [], tasks: [], meetings: [], joborders: [], settings: [], audit: [], dirty: [] };
     var heads = { consultant: 'ratna', research: 'yoga', creative: 'citra', ae: 'wulan', hq: 'dimas' };
     db.settings.push({ id: 'teams', value: Core.DEFAULTS.teams.map(function (t) { return { id: t.id, name: t.name, levels: t.levels.slice(), adds: t.adds.slice(), lead: id(heads[t.id]) }; }) });
+    db.settings.push({ id: 'calendars', value: [{ id: 'inhouse@demo.example', name: 'In House' }, { id: 'cuti@demo.example', name: 'Cuti' }, { id: 'zoom@demo.example', name: 'Zoom' }] });
     /** An invented signature: the same squiggle for the same person every time. */
     function scribble(who) {
       var h = 7, x = 28, out = '', i; for (i = 0; i < who.length; i++) h = (h * 31 + who.charCodeAt(i)) % 99991;
@@ -118,9 +119,21 @@ var Demo = (function () {
     [['Fieldwork stand-up', 0, '15:00', 'Meeting room 2', 0, 'yoga', ['laras', 'nadine', 'fajar'], '', 'Planned'], ['AR prototype review', 2, '10:00', 'https://meet.google.com/', 2, 'ratna', ['wulan', 'reza', 'arga', 'laras'], '', 'Planned'], ['Monthly all hands', 6, '09:30', 'Main hall', null, 'raka', ['galih', 'dimas', 'sekar', 'bima', 'andi', 'putri', 'ratna', 'laras', 'tiara', 'yoga', 'nadine', 'fajar', 'citra', 'arga', 'wulan', 'reza', 'intan'], '', 'Planned'], ['Survey kickoff', -7, '13:00', 'Meeting room 1', 0, 'laras', ['yoga', 'nadine', 'fajar'], 'Sample stays at 1.200 people. Fajar confirms the Medan team by Friday. Nadine shares the data template.', 'Done']]
       .forEach(function (m, i) { db.meetings.push({ id: 'MTG-00' + (i + 1), title: m[0], date: add(today, m[1]), time: m[2], place: m[3], projectId: m[4] == null ? '' : db.projects[m[4]].id, host: id(m[5]), invited: m[6].map(id), code: String(482913 + i * 1177), present: m[8] === 'Done' ? [id(m[5]), id('yoga'), id('fajar')] : [], minutes: m[7], status: m[8] }); });
 
+    [['initiative', '', 'Podcast pilot season', 'Internal', 'creative', 'Six short episodes with clients we know well. Come back with a budget and a first guest list.', 'citra', 10, 110, 0, 'raka', 'Sent', -1], ['project', '', 'Ferry passenger study', 'Selat Utama Lines', 'consultant', 'The client wants a first plan before the end of next month. Start with the two busiest routes.', 'laras', 7, 100, 310e6, 'galih', 'Sent', -2], ['project', 1, 'Brand reputation audit', 'Bahari Logistics', 'consultant', 'Take this over from Ratna and keep the client close.', 'tiara', -40, 60, 420e6, 'raka', 'Accepted', -41]]
+      .forEach(function (j, i) { db.joborders.push({ id: 'JO' + year.slice(2) + '-00' + (3 - i), kind: j[0], projectId: j[1] === '' ? '' : db.projects[j[1]].id, name: j[2], client: j[3], division: j[4], brief: j[5], lead: id(j[6]), start: add(today, j[7]), end: add(today, j[8]), value: j[9], by: id(j[10]), status: j[11], note: '', sign: scribble(id(j[10])), createdAt: stamp(j[12]), answeredAt: j[11] === 'Sent' ? '' : stamp(j[12] + 1) }); });
+    // Two tasks nobody has yet: anyone on the project can take them.
+    [[0, 'Book the Surabaya venue', 7], [2, 'Collect old museum photos', 9]].forEach(function (t, i) { db.tasks.push({ id: 'TSK-0' + (14 + i), projectId: db.projects[t[0]].id, title: t[1], detail: '', assignee: '', due: add(today, t[2]), status: 'To do', comments: [], createdBy: id('laras'), createdAt: stamp(-3), updatedAt: stamp(-3) }); });
+
     db.audit = [{ id: 'A001', at: stamp(-9), by: id('dimas'), action: 'Changed rules', target: '', detail: 'leaveQuota, medicalQuota' }, { id: 'A002', at: stamp(-7), by: id('dimas'), action: 'Edited person', target: id('ratna'), detail: 'hr:user finance:user project:approval report:approval settings:user payroll:user level:G3' }, { id: 'A003', at: stamp(-4), by: id('wulan'), action: 'Submitted', target: '', detail: 'AR headset rental' }];
     db.dirty = [];
     return db;
+  }
+
+  /** Invented company calendars: the same week pattern, whatever week is asked for. */
+  function events(list, from, to) {
+    var out = [], W = [[], [[0, 'Weekly town hall', '09:00', '09:45', 'Main hall'], [2, 'Zoom room A: client check-in', '13:00', '14:00', '']], [[0, 'Brand workshop', '10:00', '12:00', 'Meeting room 1']], [[2, 'Zoom room B: vendor call', '15:30', '16:00', ''], [1, 'Cuti: Nadine', '', '', '']], [[0, 'Fire drill, all floors', '14:00', '14:30', 'Lobby']], [[0, 'Friday sharing: AR in museums', '16:00', '17:00', 'Main hall'], [1, 'Cuti: Yoga', '', '', '']], []];
+    for (var d = from; d <= to; d = Core.addDays(d, 1)) W[new Date(d + 'T00:00:00Z').getUTCDay()].forEach(function (e, i) { if (list[e[0]]) out.push({ id: d + i, cal: e[0], title: e[1], date: d, end: d, time: e[2], until: e[3], place: e[4] }); });
+    return { events: out, failed: [] };
   }
 
   /** The same sheets the Mores apps keep, with invented rows. Mores.read() turns them into records. */
@@ -161,10 +174,10 @@ var Demo = (function () {
     var db = build(today), code = {};
     db.projects = db.projects.slice(0, CODES.length); db.projects.forEach(function (p, i) { code[p.id] = p.id = CODES[i]; });
     var old = build(today).projects.map(function (p) { return p.id; }), to = function (x) { x.projectId = CODES[old.indexOf(x.projectId)] || ''; };
-    db.requests = db.requests.filter(function (r) { return r.type === 'budget'; }); db.requests.forEach(to); db.invoices.forEach(to); db.tasks = db.meetings = [];
+    db.requests = db.requests.filter(function (r) { return r.type === 'budget'; }); db.requests.forEach(to); db.invoices.forEach(to); db.tasks = []; db.meetings = []; db.joborders = db.joborders.filter(function (j) { return j.kind === 'initiative'; });
     db.audit = db.audit.filter(function (a) { return a.action !== 'Changed rules'; });
     return db;
   }
-  return { build: build, front: front, sheets: sheets };
+  return { build: build, front: front, sheets: sheets, events: events };
 })();
 if (typeof module !== 'undefined') module.exports = Demo;
