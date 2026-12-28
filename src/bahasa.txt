@@ -30,7 +30,7 @@ Good morning, {} => Selamat pagi, {}
 Good afternoon, {} => Selamat siang, {}
 Good evening, {} => Selamat malam, {}
 New request => Buat pengajuan
-Demo with invented people and amounts. Changes stay in your browser. => Demo dengan orang dan angka karangan. Perubahan hanya tersimpan di browser Anda.
+Demo. Every amount, salary, claim and date is invented. Changes stay in your browser. => Demo. Semua angka, gaji, klaim, dan tanggal adalah karangan. Perubahan hanya tersimpan di browser Anda.
 
 User => User
 Approval => Approval

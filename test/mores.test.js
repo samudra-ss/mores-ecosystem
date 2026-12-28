@@ -10,58 +10,58 @@ const ext = v => v.requests.filter(r => r.ext);
 
 test('finance requests follow the Mores rule, not the roles here', () => {
   const db = fresh(), all = db.mores.requests.length;
-  assert.equal(ext(view(db, 'bima')).length, all);                                   // finance team
-  assert.ok(ext(view(db, 'laras')).every(r => r.owner === em('laras')));             // requester only
-  assert.equal(ext(view(db, 'sekar')).length, 0);                                    // nobody's business
-  Core.find(db.users, em('sekar')).access.finance = 'admin';
-  assert.equal(ext(view(db, 'sekar')).length, 0, 'a role here must not open Mores requests');
-  db.mores.cc['Project Allocation'] = [em('sekar')]; assert.ok(ext(view(db, 'sekar')).length > 0);
+  assert.equal(ext(view(db, 'sam')).length, all);                                   // finance team
+  assert.ok(ext(view(db, 'nopal')).every(r => r.owner === em('nopal')));             // requester only
+  assert.equal(ext(view(db, 'astrid')).length, 0);                                    // nobody's business
+  Core.find(db.users, em('astrid')).access.finance = 'admin';
+  assert.equal(ext(view(db, 'astrid')).length, 0, 'a role here must not open Mores requests');
+  db.mores.cc['Project Allocation'] = [em('astrid')]; assert.ok(ext(view(db, 'astrid')).length > 0);
 });
 test('waiting list: named directors, then level signers, and signed ones drop out', () => {
   const db = fresh(), q = k => ext(view(db, k)).filter(r => r.canDecide).map(r => r.lines[0].item).sort();
-  assert.deepEqual(q('bima'), ['Taxi and tolls, client visits']);
-  assert.deepEqual(q('raka'), ['Enumerator fees, batch 2']);                         // already signed the headset
-  assert.deepEqual(q('galih'), ['AR headset rental', 'Enumerator fees, batch 2']);
-  assert.ok(ext(view(db, 'galih')).every(r => !r.canPay && !r.canCancel));
+  assert.deepEqual(q('sam'), ['Taxi and tolls, client visits']);
+  assert.deepEqual(q('ilham'), ['Enumerator fees, batch 2']);                         // already signed the headset
+  assert.deepEqual(q('darmastyo'), ['AR headset rental', 'Enumerator fees, batch 2']);
+  assert.ok(ext(view(db, 'darmastyo')).every(r => !r.canPay && !r.canCancel));
 });
 test('nothing Mores owns can be filed here a second time', () => {
   const db = fresh();
-  for (const a of ['submitLeave', 'submitMedical', 'submitFinance', 'markPaid']) no(db, 'bima', a, {}, /Mores App/);
-  no(db, 'galih', 'decide', { id: db.mores.requests.at(-1).id, approve: true }, /not waiting/);
-  const v = view(db, 'laras'); assert.equal(v.me.leave, null); assert.equal(v.me.medical, null); assert.deepEqual(v.off, []);
+  for (const a of ['submitLeave', 'submitMedical', 'submitFinance', 'markPaid']) no(db, 'sam', a, {}, /Mores App/);
+  no(db, 'darmastyo', 'decide', { id: db.mores.requests.at(-1).id, approve: true }, /not waiting/);
+  const v = view(db, 'nopal'); assert.equal(v.me.leave, null); assert.equal(v.me.medical, null); assert.deepEqual(v.off, []);
   assert.ok(v.people.every(p => p.status !== 'Working'), 'leave is unknown here, so no claim about who is in');
 });
 test('project spending comes from Mores, refused requests cost nothing, closed lines stay closed', () => {
   const db = fresh(), p = (k, id) => view(db, k).projects.find(x => x.id === id).money;
-  const m = p('laras', 'STC90001');
+  const m = p('nopal', 'STC90001');
   assert.equal(m.spent, 92e6 + 194e5 + 9e6 + 385e5); assert.equal(m.waiting, 86e4 + 74e6);
-  assert.ok(m.spending.every(l => l.owner === em('laras')));
+  assert.ok(m.spending.every(l => l.owner === em('nopal')));
   assert.equal(m.spending.reduce((n, l) => n + l.amount, 0) + m.closed.amount, m.spent + m.waiting);
-  assert.equal(p('bima', 'STC90001').closed.count, 0);
-  assert.equal(p('bima', 'STC90004').spent, 0);
-  assert.equal(p('bima', 'INF90003').waiting, 125e6);
+  assert.equal(p('sam', 'STC90001').closed.count, 0);
+  assert.equal(p('sam', 'STC90004').spent, 0);
+  assert.equal(p('sam', 'INF90003').waiting, 125e6);
 });
 test('projects are set up from the Mores list, with its name and code', () => {
-  const db = fresh(), d = { status: 'Active', lead: em('laras'), members: [], start: T, end: T, value: 0, progress: 0, name: 'Fake', client: 'Fake' };
-  no(db, 'laras', 'saveProject', d, /Mores project list/); no(db, 'laras', 'saveProject', { ...d, code: 'STC90001' }, /already set up/); no(db, 'arga', 'saveProject', { ...d, code: 'STC90006' }, /does not add projects/);
-  const offered = view(db, 'laras').mores.projects.map(p => p.id); assert.deepEqual(offered.sort(), ['INF90007', 'STC90006']);
-  assert.equal(run(db, 'laras', 'saveProject', { ...d, code: 'STC90006' }).ok, true);
+  const db = fresh(), d = { status: 'Active', lead: em('nopal'), members: [], start: T, end: T, value: 0, progress: 0, name: 'Fake', client: 'Fake' };
+  no(db, 'nopal', 'saveProject', d, /Mores project list/); no(db, 'nopal', 'saveProject', { ...d, code: 'STC90001' }, /already set up/); no(db, 'tyas', 'saveProject', { ...d, code: 'STC90006' }, /does not add projects/);
+  const offered = view(db, 'nopal').mores.projects.map(p => p.id); assert.deepEqual(offered.sort(), ['INF90007', 'STC90006']);
+  assert.equal(run(db, 'nopal', 'saveProject', { ...d, code: 'STC90006' }).ok, true);
   const row = Core.find(db.projects, 'STC90006'); assert.equal(row.name, 'Harbour visitor study'); assert.equal(row.client, 'Teluk Biru Port');
-  assert.equal(run(db, 'laras', 'saveProject', { ...d, id: 'STC90006', progress: 5 }).ok, true); assert.equal(row.name, 'Harbour visitor study');
-  assert.equal(view(db, 'arga').mores.projects, undefined);
+  assert.equal(run(db, 'nopal', 'saveProject', { ...d, id: 'STC90006', progress: 5 }).ok, true); assert.equal(row.name, 'Harbour visitor study');
+  assert.equal(view(db, 'tyas').mores.projects, undefined);
 });
 test('people from Mores arrive with the lowest role, once, by an admin', () => {
-  const db = fresh(); no(db, 'bima', 'importPeople', {}, /admin/);
-  assert.equal(view(db, 'dimas').mores.toImport, 1); assert.equal(run(db, 'dimas', 'importPeople', {}).ok, true);
+  const db = fresh(); no(db, 'sam', 'importPeople', {}, /admin/);
+  assert.equal(view(db, 'seiba').mores.toImport, 1); assert.equal(run(db, 'seiba', 'importPeople', {}).ok, true);
   const u = Core.find(db.users, em('dewi')); assert.ok(Core.MODULES.every(m => u.access[m] === 'user')); assert.equal(u.team, 'hq'); assert.equal(u.bod, false);
-  no(db, 'dimas', 'importPeople', {}, /already here/);
+  no(db, 'seiba', 'importPeople', {}, /already here/);
 });
 test('a changed or missing sheet is reported, never shown as empty', () => {
   const t = Demo.sheets(T); t.requests[0][t.requests[0].indexOf('Overall Status')] = 'Status Akhir';
   assert.throws(() => Mores.read(t), /"Data" no longer has a column called "Overall Status"/);
   const db = fresh(); db.mores = { problem: 'Sheet gone', links: {} };
-  assert.equal(view(db, 'dimas').mores.problem, 'Sheet gone'); assert.match(view(db, 'laras').mores.problem, /cannot be read/); assert.ok(!view(db, 'laras').mores.problem.includes('gone'));
-  no(db, 'laras', 'submitFinance', {}, /Mores App/); no(db, 'laras', 'submitBudget', { projectId: 'STC90001', lines: [] }, /cannot be read/);
+  assert.equal(view(db, 'seiba').mores.problem, 'Sheet gone'); assert.match(view(db, 'nopal').mores.problem, /cannot be read/); assert.ok(!view(db, 'nopal').mores.problem.includes('gone'));
+  no(db, 'nopal', 'submitFinance', {}, /Mores App/); no(db, 'nopal', 'submitBudget', { projectId: 'STC90001', lines: [] }, /cannot be read/);
 });
 
 // Header rows copied from the real sheets on 23 December 2026. Rows below them are invented.

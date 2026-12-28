@@ -1,7 +1,7 @@
 /** Web demo backend: the real rulebook, invented data, kept in this browser only. */
 var Mock = (function () {
   'use strict';
-  var KEY = 'mores-ecosystem-demo-7', memory = '', files = {};
+  var KEY = 'mores-ecosystem-demo-8', memory = '', files = {};
   function build() { return Demo.build(today()); }
   function today() { var d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
   function read() {

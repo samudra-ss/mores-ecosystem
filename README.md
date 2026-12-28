@@ -7,7 +7,7 @@ It runs on Google Apps Script with a Google Sheet as the database, like the othe
 
 The demo is one web page, `dist/demo/index.html`. Host it anywhere, or open the file in a browser. There is nothing to install.
 
-The demo uses invented people and amounts. What you change is saved only in your own browser. It runs the same rules as the live app.
+Every record in the demo is invented. What you change is saved only in your own browser. It runs the same rules as the live app.
 
 ## Put it live
 
