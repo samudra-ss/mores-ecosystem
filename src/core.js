@@ -17,6 +17,13 @@ var Core = (function () {
   var FINANCE_TYPES = ['Fund request', 'Reimbursement', 'Vendor payment', 'Operational'];
   var BUDGET_TYPES = ['Direct cost', 'Non-direct / technical cost', 'Material / vendor / subcontract', 'Commitment / other cost']; // same order as the Excel template
   var KINDS = ['project', 'initiative', 'office'];
+  var INITIATIVE_TEAMS = ['research', 'creative']; // only these two run initiatives
+  var BACKGROUNDS = ['lagoon', 'dusk', 'aurora', 'ember', 'mist', 'graphite'];
+  var FILE_TYPES = [ // what a file starts with, in base64. The name a person gave it is never trusted.
+    { start: 'JVBERi0', type: 'application/pdf', ext: ['pdf'] }, { start: '/9j/', type: 'image/jpeg', ext: ['jpg', 'jpeg'] }, { start: 'iVBORw0KGgo', type: 'image/png', ext: ['png'] },
+    { start: 'UEsDB', type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ext: ['xlsx'] }, { start: 'UEsDB', type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ext: ['docx'] }
+  ];
+  var MAX_FILE = 5 * 1024 * 1024;
   var PROJECT_STATUS = ['Planning', 'Active', 'On hold', 'Closed'];
   var INVOICE_STATUS = ['Planned', 'Invoiced', 'Paid'];
   var TRIP_TYPES = ['Transport', 'Lodging', 'Daily allowance', 'Other'];
@@ -29,7 +36,7 @@ var Core = (function () {
   // Column order and type of every table. The Sheets adapter reads this too.
   var SCHEMA = {
     users: { id: 's', name: 's', title: 's', team: 's', joined: 's', active: 'b', leaveQuota: 'n?', medicalQuota: 'n?', access: 'j', prefs: 'j', level: 's', bod: 'b' },
-    requests: { id: 's', type: 's', owner: 's', title: 's', category: 's', amount: 'n', start: 's', end: 's', days: 'n', projectId: 's', lines: 'j', link: 's', note: 's', status: 's', step: 'n', steps: 'j', decisions: 'j', createdAt: 's', updatedAt: 's', paidAt: 's', paidBy: 's', settle: 'j' },
+    requests: { id: 's', type: 's', owner: 's', title: 's', category: 's', amount: 'n', start: 's', end: 's', days: 'n', projectId: 's', lines: 'j', link: 's', note: 's', status: 's', step: 'n', steps: 'j', decisions: 'j', createdAt: 's', updatedAt: 's', paidAt: 's', paidBy: 's', settle: 'j', budgetLine: 's', file: 'j' },
     projects: { id: 's', name: 's', client: 's', status: 's', lead: 's', members: 'j', start: 's', end: 's', value: 'n', progress: 'n', budget: 'j', createdAt: 's', spentBefore: 'n', kind: 's', division: 's', goal: 's' },
     invoices: { id: 's', projectId: 's', label: 's', amount: 'n', due: 's', status: 's' },
     payruns: { id: 's', period: 's', status: 's', by: 's', decidedBy: 's', decidedAt: 's', note: 's', createdAt: 's', paidAt: 's', sign: 's' },
@@ -55,7 +62,8 @@ var Core = (function () {
     oneBodUpTo: 100000000, // above this, two BOD members sign
     holidays: [],
     startedOn: '', // the day this app took over from the Mores App
-    emailNotices: false
+    emailNotices: false,
+    background: { id: 'lagoon', file: '' } // the wallpaper behind the glass: a built-in name, or 'custom' with an uploaded picture
   };
 
   // ---------- small helpers ----------
@@ -80,11 +88,17 @@ var Core = (function () {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || isNaN(t) || new Date(t).toISOString().slice(0, 10) !== s) fail(label + ' is not a valid date.');
     return s;
   }
-  function link(v, label, optional) {
-    var s = text(v, label, 500, optional);
-    if (s && !/^https:\/\/[^\s"'<>]+$/.test(s)) fail(label + ' must start with https://');
-    return s;
+  /** One uploaded document: { name, data in base64 }. Returns it checked, or null when it is optional and missing. */
+  function upload(v, label, optional) {
+    if (!v || !v.data) { if (optional) return null; fail(label + ' is required.'); }
+    var data = String(v.data), name = String(v.name || '').replace(/[\u0000-\u001f\\/:*?"<>|]/g, ' ').trim().slice(-100), ext = name.split('.').pop().toLowerCase();
+    if (data.length * 3 / 4 > MAX_FILE + 2) fail(label + ' is bigger than 5 MB. Make it smaller and try again.');
+    var kind = FILE_TYPES.filter(function (t) { return data.indexOf(t.start) === 0 && t.ext.indexOf(ext) >= 0; })[0];
+    if (!kind || data.length % 4 || !/^[A-Za-z0-9+\/]+={0,2}$/.test(data)) fail(label + ' must be a PDF, JPG, PNG, Excel or Word file.');
+    return { name: name, type: kind.type, size: Math.round(data.length * 3 / 4), data: data };
   }
+  /** db.store and db.fetch are given by the server (Google Drive) or the demo (memory). Only the id is kept in the record. */
+  function keep(db, file, prefix) { return file ? { id: db.store({ name: prefix + ' ' + file.name, type: file.type, data: file.data }), name: file.name, type: file.type, size: file.size } : null; }
   function find(rows, id) { for (var i = 0; i < rows.length; i++) if (rows[i].id === id) return rows[i]; return null; }
   function addDays(d, n) { return new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
   function workingDays(start, end, holidays) {
@@ -156,7 +170,10 @@ var Core = (function () {
   function kindOf(p) { return p.kind || 'project'; }
   function live(p) { return p.status !== 'Proposed' && p.status !== 'Declined'; }
   /** What this person may propose: what their team adds, or anything for a project approver. */
-  function addsFor(db, user) { var t = find(setting(db, 'teams'), user.team); return has(user, 'project', 'approval') ? KINDS.slice() : ((t && t.adds) || []).slice(); }
+  function addsFor(db, user) {
+    var t = find(setting(db, 'teams'), user.team), own = (t && t.adds) || [], any = has(user, 'project', 'approval');
+    return KINDS.filter(function (k) { return k === 'initiative' ? own.indexOf(k) >= 0 && INITIATIVE_TEAMS.indexOf(user.team) >= 0 : any || own.indexOf(k) >= 0; });
+  }
   function onProject(p, user) { return p.lead === user.id || p.members.indexOf(user.id) >= 0; }
   function leadsDivision(db, user, p) { var t = find(setting(db, 'teams'), p.division); return !!t && t.lead === user.id; }
   /** Progress, budget, spending and billing: the project manager and the division lead, plus those who sign or review money. */
@@ -165,7 +182,7 @@ var Core = (function () {
   /** Files requests, tasks and meetings on it. */
   function worksOn(user, p) { return onProject(p, user) || has(user, 'project', 'approval'); }
   function editsProject(user, p) { return live(p) && (p.lead === user.id || has(user, 'project', 'approval')); }
-  function openProject(db, me, id) {
+  function openProject(db, me, id) { // for tasks
     var p = find(db.projects, id); if (!p || !worksOn(me, p)) fail('Choose a project you are on.');
     if (!live(p)) fail('That project is not approved yet.');
     if (p.status === 'Closed') fail('That project is closed.');
@@ -174,7 +191,7 @@ var Core = (function () {
   /** Everything charged to a project: submissions, trips at their real cost once settled, project fees, and what was spent before this app. */
   function spending(db, p) {
     var out = db.requests.filter(function (r) { return (r.type === 'finance' || r.type === 'trip') && r.projectId === p.id && (r.status === 'Approved' || r.status === 'Paid' || r.status === 'Pending'); }).map(function (r) {
-      return { id: r.id, title: r.title, category: r.type === 'trip' ? 'Business trip' : r.category, amount: r.settle && r.settle.status === 'Settled' ? r.settle.amount : r.amount, status: r.status, owner: r.owner, createdAt: r.createdAt };
+      return { id: r.id, title: r.title, category: r.type === 'trip' ? 'Business trip' : r.category, amount: r.settle && r.settle.status === 'Settled' ? r.settle.amount : r.amount, status: r.status, owner: r.owner, createdAt: r.createdAt, line: r.budgetLine || '' };
     });
     db.payruns.forEach(function (run) { // one total per month, so no single person's fee is named
       var fees = run.status === 'Approved' || run.status === 'Paid' ? sum(slipsOf(db, run.id).filter(function (x) { return x.projectId === p.id; }), 'net') : 0;
@@ -182,6 +199,30 @@ var Core = (function () {
     });
     if (p.spentBefore) out.push({ id: p.id, title: 'Spent before the switch', category: 'Carried over', amount: p.spentBefore, status: 'Paid', owner: p.lead, createdAt: p.createdAt });
     return out;
+  }
+  /** Every budget item with what was used, what is waiting and what is left. A waiting request already holds its share. */
+  function itemsOf(db, p, skip) {
+    var all = spending(db, p).filter(function (x) { return x.id !== skip; });
+    return (p.budget || []).map(function (l, i) {
+      var id = l.id || 'L' + (i + 1), mine = all.filter(function (x) { return x.line === id; }), wait = sum(mine.filter(function (x) { return x.status === 'Pending'; }), 'amount'), used = sum(mine, 'amount') - wait;
+      return { id: id, item: l.item, category: l.category, detail: l.detail || '', amount: l.amount, used: used, waiting: wait, left: l.amount - used - wait };
+    });
+  }
+  /** Anyone may charge an office budget. A project or initiative is for its own people. */
+  function mayCharge(user, p) { return live(p) && p.status !== 'Closed' && (kindOf(p) === 'office' || worksOn(user, p)); }
+  /** Finds the budget item a request is paid from, and refuses more than what is left. */
+  function charge(db, me, p, value) {
+    var pr = find(db.projects, p.projectId);
+    if (!pr) fail('Choose the project, initiative or office budget this is paid from.');
+    if (!live(pr)) fail('That project is not approved yet.');
+    if (pr.status === 'Closed') fail('That project is closed.');
+    if (!mayCharge(me, pr)) fail('Choose a project you are on.');
+    if (!pr.budget.length) fail(pr.name + ' has no approved budget yet, so there is nothing to pay this from. Its project manager sends the budget first.');
+    var list = itemsOf(db, pr), it = find(list, String(p.budgetLine || ''));
+    if (!it) fail('Choose the budget item this is paid from.');
+    var left = Math.max(0, Math.min(it.left, sum(pr.budget, 'amount') - sum(spending(db, pr), 'amount')));
+    if (value > left) fail(seesDash(db, me, pr) ? 'Only Rp ' + left.toLocaleString('id-ID') + ' is left for "' + it.item + '" in ' + pr.name + '.' : 'That is more than what is left for "' + it.item + '" in ' + pr.name + '. Ask the project manager.');
+    return it.id;
   }
   function sum(rows, key) { return rows.reduce(function (n, r) { return n + (r[key] || 0); }, 0); }
 
@@ -244,8 +285,9 @@ var Core = (function () {
   function newRequest(db, me, clock, r) {
     r.steps = stepsFor(db, me, r.type, r.amount || 0);
     if (!staffed(db, me.id, r.steps, [])) fail('This needs ' + (r.steps.length > 1 ? r.steps.length + ' different approvers' : 'an approver') + ' other than you, and there are not enough. Ask an admin to set role access and BOD members.');
-    var full = { id: nextId(db.requests, PREFIX[r.type] + '-' + clock.today.slice(2, 4) + clock.today.slice(5, 7) + '-'), type: r.type, owner: me.id, title: '', category: '', amount: 0, start: '', end: '', days: 0, projectId: '', lines: [], link: '', note: '', status: 'Pending', step: 0, steps: [], decisions: [], createdAt: clock.now, updatedAt: clock.now, paidAt: '', paidBy: '', settle: null };
+    var full = { id: nextId(db.requests, PREFIX[r.type] + '-' + clock.today.slice(2, 4) + clock.today.slice(5, 7) + '-'), type: r.type, owner: me.id, title: '', category: '', amount: 0, start: '', end: '', days: 0, projectId: '', lines: [], link: '', note: '', status: 'Pending', step: 0, steps: [], decisions: [], createdAt: clock.now, updatedAt: clock.now, paidAt: '', paidBy: '', settle: null, budgetLine: '', file: null };
     for (var k in r) full[k] = r[k];
+    full.file = keep(db, r.file, full.id);
     insert(db, 'requests', full);
     log(db, clock, me.id, 'Submitted', full.id, full.title);
     return full;
@@ -254,7 +296,7 @@ var Core = (function () {
   // ---------- actions ----------
   var ACTIONS = {
     view: function () {},
-    signatures: function () {}, // answered in handle()
+    signatures: function () {}, file: function () {}, wallpaper: function () {}, // answered in handle()
 
     savePrefs: function (db, me, p) {
       me.prefs = { theme: pick(p.theme, ['dark', 'light'], 'theme'), size: pick(p.size, ['small', 'normal', 'large', 'xlarge'], 'font size') };
@@ -285,13 +327,14 @@ var Core = (function () {
       var left = balance(db, me, 'medical', when.slice(0, 4)).left;
       if (value > left) fail('That is more than your remaining medical allowance for ' + when.slice(0, 4) + ' (Rp ' + left.toLocaleString('id-ID') + ').');
       var cat = pick(p.category, MEDICAL_TYPES, 'category');
-      return newRequest(db, me, clock, { type: 'medical', title: cat + ' claim', category: cat, amount: value, start: when, end: when, link: link(p.link, 'Receipt link'), note: text(p.note, 'Note', 500, true) });
+      return newRequest(db, me, clock, { type: 'medical', title: cat + ' claim', category: cat, amount: value, start: when, end: when, file: upload(p.file, 'The receipt'), note: text(p.note, 'Note', 500, true) });
     },
 
     submitFinance: function (db, me, p, clock) {
-      var pid = text(p.projectId, 'Project', 40, true);
-      if (pid) openProject(db, me, pid);
-      return newRequest(db, me, clock, { type: 'finance', title: text(p.title, 'What it is for', 120), category: pick(p.category, FINANCE_TYPES, 'type'), amount: amount(p.amount, 'Amount'), start: date(p.start, 'Needed by'), projectId: pid, link: link(p.link, 'Document link', true), note: text(p.note, 'Note', 500, true) });
+      var cat = pick(p.category, FINANCE_TYPES, 'type'), value = amount(p.amount, 'Amount'), v = { type: 'finance', title: text(p.title, 'What it is for', 120), category: cat, amount: value, start: date(p.start, 'Needed by'), note: text(p.note, 'Note', 500, true) };
+      v.file = upload(p.file, cat === 'Reimbursement' ? 'The receipt' : 'The document', cat !== 'Reimbursement');
+      v.budgetLine = charge(db, me, p, value); v.projectId = p.projectId;
+      return newRequest(db, me, clock, v);
     },
 
     submitBudget: function (db, me, p, clock) {
@@ -301,7 +344,8 @@ var Core = (function () {
       if (!live(pr)) fail('That project is not approved yet.');
       if (db.requests.some(function (r) { return r.type === 'budget' && r.projectId === pr.id && r.status === 'Pending'; })) fail('A budget for this project is already waiting for approval.');
       if (!Array.isArray(p.lines) || !p.lines.length || p.lines.length > 60) fail('Add between 1 and 60 budget lines.');
-      var lines = p.lines.map(function (l) { return { category: pick(l.category, BUDGET_TYPES, 'budget category'), item: text(l.item, 'Budget item', 120), amount: amount(l.amount, 'Budget amount'), detail: text(l.detail, 'Detail', 160, true) }; });
+      var lines = p.lines.map(function (l) { return { category: pick(l.category, BUDGET_TYPES, 'budget category'), item: text(l.item, 'Budget item', 120), amount: amount(l.amount, 'Budget amount'), detail: text(l.detail, 'Detail', 160, true), id: String(l.id || '') }; });
+      nameLines(db, pr, lines);
       return newRequest(db, me, clock, { type: 'budget', title: (pr.budget.length ? 'Revised budget: ' : 'Budget: ') + pr.name, category: 'Project budget', amount: sum(lines, 'amount'), start: clock.today, projectId: pr.id, lines: lines, note: text(p.note, 'Note', 500, true) });
     },
 
@@ -349,8 +393,9 @@ var Core = (function () {
       if (kind !== 'project') { p.client = 'Internal'; p.value = 0; }
       var division = find(setting(db, 'teams'), p.division || (row ? row.division : me.team));
       if (!division || (kind !== 'project' && (division.adds || []).indexOf(kind) < 0)) fail('Choose a division that has ' + { project: 'projects', initiative: 'initiatives', office: 'office budgets' }[kind] + '.');
+      if (kind === 'initiative' && INITIATIVE_TEAMS.indexOf(division.id) < 0) fail('Only the Research and Creative teams run initiatives.');
       var lead = String(p.lead || me.id), members = Array.isArray(p.members) ? p.members.map(String) : [];
-      members.concat(lead).forEach(function (id) { var u = find(db.users, id); if (!u || (!u.active && !(row && (row.lead === id || row.members.indexOf(id) >= 0)))) fail('Someone on the team list is not an active user.'); });
+      members.concat(lead).forEach(function (id) { var u = find(db.users, id); if (!u || (!u.active && !(row && (row.lead === id || row.members.indexOf(id) >= 0)))) fail('Someone on the team list is not an active user.'); if (kind === 'initiative' && INITIATIVE_TEAMS.indexOf(u.team) < 0 && !(row && (row.lead === id || row.members.indexOf(id) >= 0))) fail(u.name + ' is not in the Research or Creative team.'); });
       var v = { name: text(p.name, 'Name', 120), client: text(p.client, 'Client', 120), division: division.id, goal: text(p.goal, 'Goal', 500, true), lead: lead, members: members.filter(function (m, i) { return m !== lead && members.indexOf(m) === i; }), start: date(p.start, 'Start date'), end: date(p.end, 'End date'), value: amount(p.value, 'Contract value', true), progress: amount(p.progress || 0, 'Progress', true) };
       if (v.end < v.start) fail('The end date is before the start date.');
       if (v.progress > 100) fail('Progress goes from 0 to 100.');
@@ -383,20 +428,20 @@ var Core = (function () {
     },
 
     saveUser: function (db, me, p, clock) {
-      if (!has(me, 'settings', 'admin')) fail('Only a settings admin can change people and roles.');
+      if (!has(me, 'settings', 'admin')) fail('Hanya admin pengaturan yang bisa mengubah orang dan peran.');
       var id = String(p.id || '').trim().toLowerCase(), row = find(db.users, id);
-      if (p.isNew && row) fail('That email is already registered.');
-      if (!p.isNew && !row) fail('That person no longer exists.');
-      if (p.isNew && !/^[^\s@"'<>]+@[^\s@"'<>]+\.[^\s@"'<>]+$/.test(id)) fail('Enter a valid email address.');
-      var team = find(setting(db, 'teams'), p.team); if (!team) fail('Choose a team.');
-      if (p.level && (team.levels || []).indexOf(p.level) < 0) fail('Choose a level that ' + team.name + ' has.');
+      if (p.isNew && row) fail('Email itu sudah terdaftar.');
+      if (!p.isNew && !row) fail('Orang itu sudah tidak ada.');
+      if (p.isNew && !/^[^\s@"'<>]+@[^\s@"'<>]+\.[^\s@"'<>]+$/.test(id)) fail('Isi alamat email yang benar.');
+      var team = find(setting(db, 'teams'), p.team); if (!team) fail('Pilih tim.');
+      if (p.level && (team.levels || []).indexOf(p.level) < 0) fail('Pilih level yang ada di ' + team.name + '.');
       var access = {};
-      ITEMS.forEach(function (m) { access[m] = pick((p.access || {})[m] || (m === 'payroll' ? 'user' : ''), ROLES, 'role for each menu'); });
-      var v = { name: text(p.name, 'Name', 80), title: text(p.title, 'Job title', 80, true), team: p.team, level: p.bod === true ? '' : String(p.level || ''), bod: p.bod === true, active: p.active === true, access: access,
-        leaveQuota: p.leaveQuota === '' || p.leaveQuota == null ? '' : amount(p.leaveQuota, 'Leave days', true),
-        medicalQuota: p.medicalQuota === '' || p.medicalQuota == null ? '' : amount(p.medicalQuota, 'Medical allowance', true) };
+      ITEMS.forEach(function (m) { access[m] = pick((p.access || {})[m] || (m === 'payroll' ? 'user' : ''), ROLES, 'peran untuk setiap menu'); });
+      var v = { name: text(p.name, 'Nama', 80), title: text(p.title, 'Jabatan', 80, true), team: p.team, level: p.bod === true ? '' : String(p.level || ''), bod: p.bod === true, active: p.active === true, access: access,
+        leaveQuota: p.leaveQuota === '' || p.leaveQuota == null ? '' : amount(p.leaveQuota, 'Hak cuti', true),
+        medicalQuota: p.medicalQuota === '' || p.medicalQuota == null ? '' : amount(p.medicalQuota, 'Plafon medical', true) };
       var otherAdmin = db.users.some(function (u) { return u.id !== id && has(u, 'settings', 'admin'); });
-      if (!otherAdmin && !(v.active && access.settings === 'admin')) fail('Keep at least one active settings admin, or nobody can get back in.');
+      if (!otherAdmin && !(v.active && access.settings === 'admin')) fail('Harus ada minimal satu admin pengaturan yang aktif. Kalau tidak, tidak ada yang bisa masuk lagi.');
       if (!row) row = insert(db, 'users', { id: id, joined: clock.today, prefs: {} });
       for (var k in v) row[k] = v[k];
       touch(db, 'users', row);
@@ -404,29 +449,29 @@ var Core = (function () {
     },
 
     saveTeams: function (db, me, p, clock) {
-      if (!has(me, 'settings', 'admin')) fail('Only a settings admin can change teams.');
-      if (!Array.isArray(p.teams) || !p.teams.length || p.teams.length > 12) fail('Keep between 1 and 12 teams.');
+      if (!has(me, 'settings', 'admin')) fail('Hanya admin pengaturan yang bisa mengubah tim.');
+      if (!Array.isArray(p.teams) || !p.teams.length || p.teams.length > 12) fail('Jumlah tim harus antara 1 dan 12.');
       var old = setting(db, 'teams'), n = 0, seen = {};
       var teams = p.teams.map(function (t) {
-        var name = text(t.name, 'Team name', 40), key = name.toLowerCase();
-        if (seen[key]) fail('Two teams have the same name.');
+        var name = text(t.name, 'Nama tim', 40), key = name.toLowerCase();
+        if (seen[key]) fail('Ada dua tim dengan nama yang sama.');
         seen[key] = 1;
         var id = find(old, t.id) ? t.id : 'team' + clock.now.replace(/\D/g, '') + (n++);
         var levels = (Array.isArray(t.levels) ? t.levels : []).map(function (l) { return text(l, 'Level', 40); }).filter(function (l, i, all) { return all.indexOf(l) === i; }), lead = String(t.lead || '');
-        if (levels.length > 8) fail('Keep it to 8 levels in a team.');
-        db.users.forEach(function (u) { if (u.team === id && u.level && levels.indexOf(u.level) < 0) fail(u.name + ' is still ' + u.level + ' in ' + name + '. Change that first.'); });
-        if (lead && !(find(db.users, lead) || {}).active) fail('Choose an active person to lead ' + name + '.');
-        return { id: id, name: name, levels: levels, adds: KINDS.filter(function (k) { return (t.adds || []).indexOf(k) >= 0; }), lead: lead };
+        if (levels.length > 8) fail('Maksimal 8 level dalam satu tim.');
+        db.users.forEach(function (u) { if (u.team === id && u.level && levels.indexOf(u.level) < 0) fail(u.name + ' masih di level ' + u.level + ' pada ' + name + '. Ubah dulu orangnya.'); });
+        if (lead && !(find(db.users, lead) || {}).active) fail('Pilih orang yang aktif untuk memimpin ' + name + '.');
+        return { id: id, name: name, levels: levels, adds: KINDS.filter(function (k) { return (t.adds || []).indexOf(k) >= 0 && (k !== 'initiative' || INITIATIVE_TEAMS.indexOf(id) >= 0); }), lead: lead };
       });
-      old.forEach(function (t) { if (!find(teams, t.id) && db.users.some(function (u) { return u.team === t.id; })) fail(t.name + ' still has people in it. Move them first.'); });
+      old.forEach(function (t) { if (!find(teams, t.id) && db.users.some(function (u) { return u.team === t.id; })) fail(t.name + ' masih punya anggota. Pindahkan dulu orangnya.'); });
       putSetting(db, 'teams', teams);
       log(db, clock, me.id, 'Changed teams', '', teams.map(function (t) { return t.name; }).join(', '));
     },
 
     /** Adds everyone in the Mores finance access list who is not here yet, with the lowest role on every menu. */
     importPeople: function (db, me, p, clock) {
-      if (!has(me, 'settings', 'admin')) fail('Only a settings admin can add people.');
-      if (!db.mores || db.mores.problem) fail('The Mores sheets are not available right now.');
+      if (!has(me, 'settings', 'admin')) fail('Hanya admin pengaturan yang bisa menambah orang.');
+      if (!db.mores || db.mores.problem) fail('Sheet Mores sedang tidak bisa dibuka.');
       var teams = setting(db, 'teams'), rest = find(teams, 'hq') || teams[0], added = [];
       Object.keys(db.mores.users).forEach(function (e) {
         if (find(db.users, e) || !/^[^\s@"'<>]+@[^\s@"'<>]+\.[^\s@"'<>]+$/.test(e)) return;
@@ -435,25 +480,50 @@ var Core = (function () {
         insert(db, 'users', { id: e, name: u.name.slice(0, 80), title: u.title.slice(0, 80), team: team.id, joined: '', active: true, leaveQuota: '', medicalQuota: '', access: access, prefs: {}, level: '', bod: false });
         added.push(e);
       });
-      if (!added.length) fail('Everyone in the Mores list is already here.');
+      if (!added.length) fail('Semua orang di daftar Mores sudah ada di sini.');
       log(db, clock, me.id, 'Added people from Mores', '', added.join(', '));
     },
 
     /** Each menu's own admin owns its rules. */
     saveRules: function (db, me, p, clock) {
       var changed = [];
-      function put(module, key, value) { if (!has(me, module, 'admin')) fail('You are not an admin for that menu.'); putSetting(db, key, value); changed.push(key); }
-      if ('leaveQuota' in p) put('hr', 'leaveQuota', amount(p.leaveQuota, 'Leave days', true));
-      if ('medicalQuota' in p) put('hr', 'medicalQuota', amount(p.medicalQuota, 'Medical allowance', true));
-      if ('holidays' in p) put('hr', 'holidays', (Array.isArray(p.holidays) ? p.holidays : []).map(function (d) { return date(d, 'Holiday ' + d); }).sort());
-      if ('oneBodUpTo' in p) put('finance', 'oneBodUpTo', amount(p.oneBodUpTo, 'One-BOD limit'));
+      function put(module, key, value) { if (!has(me, module, 'admin')) fail('Anda bukan admin untuk menu itu.'); putSetting(db, key, value); changed.push(key); }
+      if ('leaveQuota' in p) put('hr', 'leaveQuota', amount(p.leaveQuota, 'Hak cuti', true));
+      if ('medicalQuota' in p) put('hr', 'medicalQuota', amount(p.medicalQuota, 'Plafon medical', true));
+      if ('holidays' in p) put('hr', 'holidays', (Array.isArray(p.holidays) ? p.holidays : []).map(function (d) { return date(d, 'Hari libur ' + d); }).sort());
+      if ('oneBodUpTo' in p) put('finance', 'oneBodUpTo', amount(p.oneBodUpTo, 'Batas satu BOD'));
       if ('emailNotices' in p) put('settings', 'emailNotices', p.emailNotices === true);
-      if (!changed.length) fail('Nothing to save.');
+      if ('background' in p) {
+        var bg = p.background || {}, pic = bg.id === 'custom' ? upload(bg.file, 'Gambar latar') : null;
+        if (pic && pic.type.indexOf('image/')) fail('Gambar latar harus JPG atau PNG.');
+        put('settings', 'background', { id: pic ? 'custom' : pick(bg.id, BACKGROUNDS, 'latar'), file: pic && has(me, 'settings', 'admin') ? keep(db, pic, 'Background').id : '' });
+      }
+      if (!changed.length) fail('Tidak ada yang disimpan.');
       log(db, clock, me.id, 'Changed rules', '', changed.join(', '));
     }
   };
 
+  /** Items keep their id through a revision, so what was already spent stays on the right one. An Excel file has no ids: match by name. */
+  function nameLines(db, pr, lines) {
+    var old = itemsOf(db, pr), taken = {}, n = old.length, same = function (l) { return l.category + '|' + l.item.toLowerCase(); };
+    lines.forEach(function (l) { if (l.id && find(old, l.id) && !taken[l.id]) taken[l.id] = 1; else l.id = ''; });
+    lines.forEach(function (l) { if (l.id) return; var o = old.filter(function (x) { return !taken[x.id] && same(x) === same(l); })[0]; if (o) { l.id = o.id; taken[o.id] = 1; } });
+    old.forEach(function (o) { n = Math.max(n, Number(o.id.slice(1)) || 0); });
+    lines.forEach(function (l) { if (!l.id) l.id = 'L' + (++n); });
+    old.forEach(function (o) {
+      var now = find(lines, o.id), gone = o.used + o.waiting; if (!gone) return;
+      if (!now) fail('"' + o.item + '" already has Rp ' + gone.toLocaleString('id-ID') + ' charged to it, so it has to stay in the budget.');
+      if (now.amount < gone) fail('"' + o.item + '" already has Rp ' + gone.toLocaleString('id-ID') + ' charged to it. It cannot go below that.');
+    });
+  }
   function answerProject(db, r, yes) { var p = find(db.projects, r.projectId); if (p && p.status === 'Proposed') { p.status = yes ? 'Planning' : 'Declined'; touch(db, 'projects', p); } }
+  /** Shared checks above speak English. Settings speaks Indonesian. */
+  var IN_SETTINGS = { saveUser: 1, saveTeams: 1, saveRules: 1, importPeople: 1 };
+  function indonesian(m) {
+    return m.replace(/^(.*) is required\.$/, '$1 wajib diisi.').replace(/^(.*) is too long \(max (\d+) characters\)\.$/, '$1 terlalu panjang (maksimal $2 karakter).').replace(/^Choose a valid (.*)\.$/, 'Pilih $1 yang benar.')
+      .replace(/^(.*) must be a whole number\.$/, '$1 harus berupa angka bulat.').replace(/^(.*) must be a whole number above zero\.$/, '$1 harus berupa angka bulat di atas nol.').replace(/^(.*) is not a valid date\.$/, '$1 bukan tanggal yang benar.')
+      .replace(/^(.*) is bigger than 5 MB\..*$/, '$1 lebih besar dari 5 MB.').replace(/^(.*) must be a PDF.*$/, '$1 harus JPG atau PNG.');
+  }
   function mayCancel(me, r, clock) { return r.owner === me.id && (r.status === 'Pending' || ((r.type === 'leave' || r.type === 'trip') && r.status === 'Approved' && r.start > clock.today)); }
   function mayPay(me, r) { return r.status === 'Approved' && (r.type === 'finance' || r.type === 'medical' || (r.type === 'trip' && r.category === TRIP_PAY[0])) && r.owner !== me.id && has(me, 'finance', 'admin'); }
 
@@ -471,15 +541,14 @@ var Core = (function () {
     var start = date(p.start, 'First day'), end = date(p.end, 'Last day'), pid = text(p.projectId, 'Project', 40, true);
     if (end < start) fail('The last day is before the first day.');
     if (start < clock.today) fail('Ask for approval before you travel.');
-    if (pid) openProject(db, me, pid);
-    var lines = tripLines(p.lines, 'cost');
-    return newRequest(db, me, clock, { type: 'trip', title: text(p.title, 'Where and why', 120), category: pick(p.category, TRIP_PAY, 'way to pay'), amount: sum(lines, 'amount'), start: start, end: end, projectId: pid, lines: lines, note: text(p.note, 'Note', 500, true) });
+    var lines = tripLines(p.lines, 'cost'), item = pid ? charge(db, me, p, sum(lines, 'amount')) : '';
+    return newRequest(db, me, clock, { type: 'trip', budgetLine: item, title: text(p.title, 'Where and why', 120), category: pick(p.category, TRIP_PAY, 'way to pay'), amount: sum(lines, 'amount'), start: start, end: end, projectId: pid, lines: lines, note: text(p.note, 'Note', 500, true) });
   };
   ACTIONS.fileTripCosts = function (db, me, p, clock) {
     var r = find(db.requests, p.id);
     if (!r || !mayFileCosts(me, r, clock)) fail('Costs can be filed once the trip has started and any advance is paid.');
     var lines = tripLines(p.lines, 'cost');
-    r.settle = { lines: lines, amount: sum(lines, 'amount'), link: link(p.link, 'Receipts link'), at: clock.now, status: 'Waiting', by: '', note: '' };
+    r.settle = { lines: lines, amount: sum(lines, 'amount'), file: keep(db, upload(p.file, 'The receipts'), r.id + ' costs'), at: clock.now, status: 'Waiting', by: '', note: '' };
     r.updatedAt = clock.now; touch(db, 'requests', r); log(db, clock, me.id, 'Filed trip costs', r.id, r.title);
     return r;
   };
@@ -674,10 +743,12 @@ var Core = (function () {
       // Signatures are heavy and personal, so they are fetched only when someone opens the request.
       o.decisions.forEach(function (d) { d.signed = !!d.sign; delete d.sign; }); if (o.settle) { o.settle.signed = !!o.settle.sign; delete o.settle.sign; }
       // Health details stay between the employee and HR. Finance sees the amount and the receipt only.
-      if (r.type === 'medical' && r.owner !== me.id && !has(me, 'hr', 'approval')) { o.note = ''; o.category = 'Medical'; o.title = 'Medical claim'; o.redacted = true; o.decisions.forEach(function (d) { if (d.step === 'hr') d.note = ''; }); }
+      if (r.type === 'medical' && r.owner !== me.id && !has(me, 'hr', 'approval')) { o.note = ''; o.category = 'Medical'; o.title = 'Medical claim'; o.redacted = true; if (!has(me, 'finance', 'approval')) o.file = null; o.decisions.forEach(function (d) { if (d.step === 'hr') d.note = ''; }); }
       if (r.projectId) {
         var p = find(db.projects, r.projectId); o.projectName = p ? p.name : r.projectId;
-        if (p && (r.type === 'finance' || r.type === 'trip') && r.status === 'Pending' && p.budget.length && seesDash(db, me, p)) o.budgetLeft = sum(p.budget, 'amount') - sum(spending(db, p).filter(function (x) { return x.id !== r.id && x.status !== 'Pending'; }), 'amount');
+        var it = p && r.budgetLine && find(itemsOf(db, p), r.budgetLine); if (it) o.budgetItem = it.item;
+        // Whoever signs sees what every item has left before this request.
+        if (p && !db.mores && r.status === 'Pending' && r.type !== 'project' && (o.canDecide || seesDash(db, me, p))) o.items = itemsOf(db, p, r.id);
       }
       return o;
     });
@@ -696,6 +767,7 @@ var Core = (function () {
           spending: s.map(function (r) { return { id: r.id, title: r.title, category: r.category, amount: r.amount, status: r.status, owner: r.owner, at: r.createdAt }; }),
           invoices: db.invoices.filter(function (i) { return i.projectId === p.id; }).sort(function (a, b) { return a.due < b.due ? -1 : 1; }),
           budgetPending: db.requests.some(function (r) { return r.type === 'budget' && r.projectId === p.id && r.status === 'Pending'; }) };
+        if (!db.mores) o.money.items = itemsOf(db, p);
         if (db.mores) { var real = moresMoney(db, me, p); for (var k in real) o.money[k] = real[k]; }
       }
       return o;
@@ -707,10 +779,13 @@ var Core = (function () {
       me: { id: me.id, name: me.name, title: me.title, team: me.team, level: me.level || '', bod: me.bod === true, access: me.access, prefs: me.prefs || {}, leave: balance(db, me, 'leave', year), medical: balance(db, me, 'medical', year),
         can: { adds: addsFor(db, me), addProject: addsFor(db, me).indexOf('project') >= 0, reviewAll: boss, seeCompany: has(me, 'report', 'approval') || me.bod === true || boss, exportCompany: has(me, 'report', 'admin') || boss },
         division: teams.filter(function (t) { return t.lead === me.id; }).map(function (t) { return t.id; }) },
+      // Where a request can be paid from. Only people who may open the budget see what is left.
+      charge: db.mores ? [] : db.projects.filter(function (p) { return mayCharge(me, p); }).map(function (p) { var open = seesDash(db, me, p); return { id: p.id, name: p.name, kind: kindOf(p), items: itemsOf(db, p).map(function (l) { var o = { id: l.id, item: l.item, category: l.category }; if (open) o.left = l.left; return o; }) }; }),
+      background: setting(db, 'background'),
       teams: teams, people: people, requests: requests, projects: projects,
       off: db.requests.filter(function (r) { var u = find(db.users, r.owner); return u && u.active && r.type === 'leave' && r.status === 'Approved' && r.end >= clock.today && r.start <= ahead; }).map(function (r) { return { who: r.owner, start: r.start, end: r.end }; }),
       rules: { leaveQuota: setting(db, 'leaveQuota'), medicalQuota: setting(db, 'medicalQuota'), oneBodUpTo: setting(db, 'oneBodUpTo'), holidays: setting(db, 'holidays'), emailNotices: setting(db, 'emailNotices') },
-      lists: { leave: LEAVE_TYPES, medical: MEDICAL_TYPES, finance: FINANCE_TYPES, budget: BUDGET_TYPES, project: PROJECT_STATUS, invoice: INVOICE_STATUS, trip: TRIP_TYPES, tripPay: TRIP_PAY, task: TASK_STATUS, asset: ASSET_TYPES, assetStatus: ASSET_STATUS, modules: MODULES, items: ITEMS, roles: ROLES }
+      lists: { leave: LEAVE_TYPES, medical: MEDICAL_TYPES, finance: FINANCE_TYPES, budget: BUDGET_TYPES, project: PROJECT_STATUS, invoice: INVOICE_STATUS, trip: TRIP_TYPES, tripPay: TRIP_PAY, task: TASK_STATUS, asset: ASSET_TYPES, assetStatus: ASSET_STATUS, backgrounds: BACKGROUNDS, initiativeTeams: INITIATIVE_TEAMS, modules: MODULES, items: ITEMS, roles: ROLES }
     };
     if (view.me.can.seeCompany) view.company = db.users.filter(function (u) { return u.active; }).map(function (u) {
       return { id: u.id, leave: db.mores ? null : balance(db, u, 'leave', year), medical: db.mores ? null : balance(db, u, 'medical', year), projects: db.projects.filter(function (p) { return live(p) && p.status !== 'Closed' && onProject(p, u); }).length };
@@ -737,6 +812,15 @@ var Core = (function () {
     return { ok: true, signs: r.decisions.map(function (d) { return d.sign || ''; }), settle: (r.settle && r.settle.sign) || '' };
   }
 
+  /** One uploaded document, for people who may open the request. A medical receipt is for the owner, HR and finance only. */
+  function readFile(db, me, p) {
+    var r = find(db.requests, p.id), f = r && seesRequest(db, me, r) ? (p.part === 'costs' ? r.settle && r.settle.file : r.file) : null;
+    if (f && r.type === 'medical' && r.owner !== me.id && !has(me, 'hr', 'approval') && !has(me, 'finance', 'approval')) f = null;
+    if (!f) fail('You cannot open this file.');
+    return { ok: true, name: f.name, type: f.type, data: db.fetch(f.id) };
+  }
+  function wallpaper(db) { var b = setting(db, 'background'); if (!b.file) fail('No picture is set.'); return { ok: true, id: b.file, data: db.fetch(b.file) }; }
+
   function handle(db, email, action, payload, clock) {
     db.dirty = [];
     try {
@@ -744,12 +828,14 @@ var Core = (function () {
       if (!me || !me.active) return { ok: false, denied: true, message: 'This Google account is not registered in the app yet.', email: email || '' };
       if (!Object.prototype.hasOwnProperty.call(ACTIONS, action)) fail('Unknown action.');
       if (action === 'signatures') return signatures(db, me, payload || {});
+      if (action === 'file') return readFile(db, me, payload || {});
+      if (action === 'wallpaper') return wallpaper(db);
       if (db.mores && STAYS_IN_MORES[action]) fail('This is still filed in the Mores App, so there is only one record of it.');
       var touched = ACTIONS[action](db, me, payload || {}, clock);
       return { ok: true, view: viewFor(db, me, clock), id: touched && touched.id };
     } catch (e) {
       db.dirty = [];
-      if (e.userError) return { ok: false, message: e.message };
+      if (e.userError) return { ok: false, message: IN_SETTINGS[action] ? indonesian(e.message) : e.message };
       throw e;
     }
   }
@@ -759,6 +845,6 @@ var Core = (function () {
     return { id: email.toLowerCase(), name: name, title: '', team: 'hq', joined: today, active: true, leaveQuota: '', medicalQuota: '', access: access, prefs: {}, level: '', bod: false };
   }
 
-  return { SCHEMA: SCHEMA, DEFAULTS: DEFAULTS, BUDGET_TYPES: BUDGET_TYPES, MODULES: MODULES, ROLES: ROLES, handle: handle, waitingFor: waitingFor, signers: signers, stepsFor: stepsFor, firstAdmin: firstAdmin, workingDays: workingDays, addDays: addDays, find: find, setting: setting };
+  return { SCHEMA: SCHEMA, DEFAULTS: DEFAULTS, BUDGET_TYPES: BUDGET_TYPES, MODULES: MODULES, ROLES: ROLES, handle: handle, waitingFor: waitingFor, signers: signers, stepsFor: stepsFor, itemsOf: itemsOf, firstAdmin: firstAdmin, workingDays: workingDays, addDays: addDays, find: find, setting: setting };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

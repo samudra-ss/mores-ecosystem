@@ -51,10 +51,10 @@ test('projects are set up from the Mores list, with its name and code', () => {
   assert.equal(view(db, 'arga').mores.projects, undefined);
 });
 test('people from Mores arrive with the lowest role, once, by an admin', () => {
-  const db = fresh(); no(db, 'bima', 'importPeople', {}, /settings admin/);
+  const db = fresh(); no(db, 'bima', 'importPeople', {}, /admin/);
   assert.equal(view(db, 'dimas').mores.toImport, 1); assert.equal(run(db, 'dimas', 'importPeople', {}).ok, true);
   const u = Core.find(db.users, em('dewi')); assert.ok(Core.MODULES.every(m => u.access[m] === 'user')); assert.equal(u.team, 'hq'); assert.equal(u.bod, false);
-  no(db, 'dimas', 'importPeople', {}, /already here/);
+  no(db, 'dimas', 'importPeople', {}, /sudah ada di sini/);
 });
 test('a changed or missing sheet is reported, never shown as empty', () => {
   const t = Demo.sheets(T); t.requests[0][t.requests[0].indexOf('Overall Status')] = 'Status Akhir';
@@ -99,7 +99,7 @@ test('Google adapter: reads the Mores sheets, never writes to them, and survives
   active = 'boss@co.example'; assert.equal(ctx.api('view').view.requests.length, 0, 'an admin here is still a stranger to that request');
   gone = true; v = ctx.api('view').view; assert.equal(v.mores.problem, 'No permission'); assert.equal(ctx.api('submitFinance', {}).ok, false);
   assert.throws(() => ctx.switchOver(), /not connected/, 'no switch while the old sheets cannot be read'); gone = false;
-  active = 'ana@co.example'; assert.throws(() => ctx.switchOver(), /settings admin/); assert.ok(props.MORES_FINANCE_SHEET);
+  active = 'ana@co.example'; assert.throws(() => ctx.switchOver(), /admin/); assert.ok(props.MORES_FINANCE_SHEET);
   active = 'boss@co.example'; ctx.switchOver(); assert.equal(props.MORES_FINANCE_SHEET, undefined); v = ctx.api('view').view; assert.equal(v.mores, undefined);
   const paid = ctx.api('savePayroll', { period: '2026-12', text: 'Person\tPay\nana@co.example\t1000000' }); assert.equal(paid.ok, false, 'payroll needs its own role');
   assert.equal(ctx.api('saveTask', { title: 'First task', projectId: '', assignee: active }).ok, true); assert.equal(ctx.api('view').view.tasks[0].title, 'First task');

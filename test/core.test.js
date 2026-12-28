@@ -1,13 +1,14 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), vm = require('vm');
 const Core = require('../src/core.js'); global.Core = Core; const Demo = require('../src/demo.js');
 const T = '2026-06-15', clock = { now: T + 'T04:00:00.000Z', today: T }, em = k => k + '@demo.example';
-const fresh = () => Demo.build(T);
+const fresh = () => { const db = Demo.build(T), files = {}; db.store = f => { const id = 'F' + Object.keys(files).length; files[id] = f.data; return id; }; db.fetch = id => files[id] || 'none'; db.projects.find(p => p.kind === 'office').budget[0].amount = 5e9; return db; };
+const PDF = { name: 'bill.pdf', data: 'JVBERi0xLjQK' };
 const SIGN = 'M20 50L30 40L40 55L50 38L60 56L70 40L80 52L90 44';
 const run = (db, who, action, p) => Core.handle(db, em(who), action, p && p.approve === true && !('sign' in p) ? { ...p, sign: SIGN } : p, clock);
 const who = (db, id) => Core.waitingFor(db, Core.find(db.requests, id)).map(e => e.split('@')[0]).sort().join();
 const ok = (db, who, a, p) => { const r = run(db, who, a, p); assert.equal(r.ok, true, r.message); return r; };
 const no = (db, who, a, p, re) => { const before = JSON.stringify({ ...db, dirty: 0 }); const r = run(db, who, a, p); assert.equal(r.ok, false, 'should be refused'); assert.match(r.message, re); assert.equal(JSON.stringify({ ...db, dirty: 0 }), before, 'refusal must not change data'); };
-const fin = (o = {}) => ({ title: 'Test', category: 'Operational', amount: 1000000, start: T, projectId: '', link: '', note: '', ...o });
+const fin = (o = {}) => ({ title: 'Test', category: 'Operational', amount: 1000000, start: T, projectId: 'OFC26-001', budgetLine: 'L1', note: '', ...o });
 
 test('strangers and inactive people get nothing', () => {
   const db = fresh(); assert.equal(run(db, 'ghost', 'view').denied, true); assert.equal(run(db, 'ghost', 'view').view, undefined);
@@ -26,7 +27,7 @@ test('leave: counts working days, holds the balance, blocks overlap and overdraw
   const id = v.requests[0].id; assert.equal(ok(db, 'reza', 'cancel', { id }).view.me.leave.left, 12);
 });
 test('medical: HR first, then finance, health details hidden from finance, admin pays', () => {
-  const db = fresh(), r = ok(db, 'tiara', 'submitMedical', { category: 'Dental', amount: 500000, start: T, link: 'https://x.y/z', note: 'root canal' }), id = r.id;
+  const db = fresh(), r = ok(db, 'tiara', 'submitMedical', { category: 'Dental', amount: 500000, start: T, file: PDF, note: 'root canal' }), id = r.id;
   no(db, 'bima', 'decide', { id, approve: true }, /not waiting for you/);
   const seen = ok(db, 'bima', 'view').view.requests.find(x => x.id === id);
   assert.equal(seen.note, ''); assert.equal(seen.category, 'Medical'); assert.ok(!JSON.stringify(seen).includes('Dental'));
@@ -34,8 +35,8 @@ test('medical: HR first, then finance, health details hidden from finance, admin
   assert.ok(!JSON.stringify(ok(db, 'bima', 'view').view.requests.find(x => x.id === id)).includes('root canal'));
   ok(db, 'bima', 'decide', { id, approve: true }); no(db, 'galih', 'markPaid', { id }, /finance admin/);
   ok(db, 'bima', 'markPaid', { id }); no(db, 'bima', 'markPaid', { id }, /finance admin/);
-  no(db, 'tiara', 'submitMedical', { category: 'Dental', amount: 4600000, start: T, link: 'https://x.y/z' }, /remaining medical/);
-  no(db, 'tiara', 'submitMedical', { category: 'Dental', amount: 1, start: T, link: 'javascript:alert(1)' }, /https/);
+  no(db, 'tiara', 'submitMedical', { category: 'Dental', amount: 4600000, start: T, file: PDF }, /remaining medical/);
+  no(db, 'tiara', 'submitMedical', { category: 'Dental', amount: 1, start: T }, /receipt is required/);
 });
 test('money: finance manager, then one BOD up to Rp 100 million and two above it', () => {
   const db = fresh(); let id = ok(db, 'laras', 'submitFinance', fin({ amount: 100000000 })).id;
@@ -99,11 +100,11 @@ test('admin reviews every request without signing, and still sees no health deta
   assert.ok(ok(db, 'sekar', 'view').view.requests.every(r => r.owner === em('sekar') || r.steps.includes('hr')));
 });
 test('budgets: the project manager only, then finance and the BOD, and approval makes it live', () => {
-  const db = fresh(), pid = db.projects[1].id, lines = [{ category: 'Direct cost', item: 'x', amount: 5000000, detail: '' }];
+  const db = fresh(), pid = db.projects[1].id, lines = [{ category: 'Direct cost', item: 'x', amount: 5000000, detail: '' }]; db.requests = db.requests.filter(r => r.projectId !== pid);
   for (const w of ['nadine', 'laras', 'ratna', 'bima', 'raka', 'dimas']) no(db, w, 'submitBudget', { projectId: pid, lines }, /project manager/);
   no(db, 'tiara', 'submitBudget', { projectId: pid, lines: [{ ...lines[0], category: 'People' }] }, /budget category/);
   const id = ok(db, 'tiara', 'submitBudget', { projectId: pid, lines }).id; no(db, 'tiara', 'submitBudget', { projectId: pid, lines }, /already waiting/);
-  ok(db, 'bima', 'decide', { id, approve: true }); assert.notDeepEqual(db.projects[1].budget, lines); ok(db, 'raka', 'decide', { id, approve: true }); assert.deepEqual(db.projects[1].budget, lines);
+  ok(db, 'bima', 'decide', { id, approve: true }); assert.notDeepEqual(db.projects[1].budget, lines); ok(db, 'raka', 'decide', { id, approve: true }); assert.deepEqual(db.projects[1].budget, [{ ...lines[0], id: 'L3' }]);
   const big = ok(db, 'tiara', 'submitBudget', { projectId: pid, lines: [{ ...lines[0], amount: 100000001 }] }).id; assert.deepEqual(Core.find(db.requests, big).steps, ['finance', 'bod', 'bod']);
 });
 test('new projects and initiatives wait for a project approver, and stay shut until then', () => {
@@ -111,7 +112,7 @@ test('new projects and initiatives wait for a project approver, and stay shut un
   no(db, 'laras', 'saveProject', p, /does not add initiatives/); no(db, 'nadine', 'saveProject', { ...p, kind: 'project', client: 'C' }, /does not add projects/); no(db, 'nadine', 'saveProject', { ...p, division: 'ae' }, /division/); no(db, 'nadine', 'saveProject', { ...p, kind: 'x' }, /kind/);
   let id = ok(db, 'nadine', 'saveProject', p).id; assert.match(pid(), /^INI26-/); assert.equal(db.projects.at(-1).status, 'Proposed'); assert.equal(who(db, id), 'ratna');
   no(db, 'yoga', 'submitBudget', { projectId: pid(), lines: [] }, /not approved yet/); no(db, 'nadine', 'submitFinance', fin({ projectId: pid() }), /not approved yet/); no(db, 'yoga', 'saveProject', { ...p, id: pid(), status: 'Active' }, /cannot edit/);
-  ok(db, 'ratna', 'decide', { id, approve: true }); assert.equal(db.projects.at(-1).status, 'Planning'); ok(db, 'nadine', 'submitFinance', fin({ projectId: pid() })); no(db, 'yoga', 'saveInvoice', { projectId: pid(), label: 'x', amount: 1, due: T, status: 'Planned' }, /billing/);
+  ok(db, 'ratna', 'decide', { id, approve: true }); assert.equal(db.projects.at(-1).status, 'Planning'); no(db, 'nadine', 'submitFinance', fin({ projectId: pid() }), /no approved budget/); no(db, 'yoga', 'saveInvoice', { projectId: pid(), label: 'x', amount: 1, due: T, status: 'Planned' }, /billing/);
   id = ok(db, 'citra', 'saveProject', { ...p, division: 'creative', lead: em('citra') }).id; ok(db, 'ratna', 'decide', { id, approve: false, note: 'Not now' }); assert.equal(db.projects.at(-1).status, 'Declined'); assert.ok(!ok(db, 'citra', 'view').view.projects.some(x => x.id === pid()));
   id = ok(db, 'putri', 'saveProject', { ...p, kind: 'office', division: 'hq', lead: em('dimas') }).id; ok(db, 'putri', 'cancel', { id }); assert.equal(db.projects.at(-1).status, 'Declined');
   id = ok(db, 'ratna', 'saveProject', { ...p, kind: 'project', client: 'C', value: 0, division: 'consultant', lead: em('ratna') }).id; assert.deepEqual(Core.find(db.requests, id).steps, ['bod'], 'the only project approver cannot approve their own');
@@ -124,13 +125,13 @@ test('projects and billing', () => {
 });
 test('settings: roles per menu, last admin is protected, each menu owns its rules', () => {
   const db = fresh(), boss = Core.find(db.users, em('dimas')), u = { id: boss.id, name: 'R', title: '', team: 'hq', level: 'Manager', active: true, access: { ...boss.access, settings: 'user' } };
-  no(db, 'dimas', 'saveUser', u, /at least one/); no(db, 'bima', 'saveUser', u, /settings admin/);
-  for (const w of ['raka', 'laras']) no(db, w, 'saveUser', { ...u, bod: true }, /settings admin/);
+  no(db, 'dimas', 'saveUser', u, /minimal satu admin/); no(db, 'bima', 'saveUser', u, /Hanya admin pengaturan/);
+  for (const w of ['raka', 'laras']) no(db, w, 'saveUser', { ...u, bod: true }, /Hanya admin pengaturan/);
   no(db, 'dimas', 'saveUser', { ...u, level: 'G1', access: boss.access }, /level/);
   ok(db, 'dimas', 'saveUser', { isNew: true, id: 'New@Demo.example', name: 'New', title: '', team: 'ae', level: 'Junior AE', active: true, access: { ...boss.access, hr: 'user' } }); assert.ok(Core.find(db.users, 'new@demo.example'));
-  no(db, 'dimas', 'saveUser', { ...u, access: { ...boss.access, hr: 'owner' } }, /role/);
-  no(db, 'bima', 'saveRules', { leaveQuota: 20 }, /not an admin/); ok(db, 'bima', 'saveRules', { oneBodUpTo: 50000000 });
-  no(db, 'dimas', 'saveTeams', { teams: [{ id: 'hq', name: 'HQ', levels: ['Officer', 'Specialist / SPV', 'Manager'] }] }, /still has people/); no(db, 'dimas', 'saveTeams', { teams: [{ id: 'hq', name: 'HQ', levels: ['Officer'] }] }, /still Manager/);
+  no(db, 'dimas', 'saveUser', { ...u, access: { ...boss.access, hr: 'owner' } }, /peran/);
+  no(db, 'bima', 'saveRules', { leaveQuota: 20 }, /bukan admin/); ok(db, 'bima', 'saveRules', { oneBodUpTo: 50000000 });
+  no(db, 'dimas', 'saveTeams', { teams: [{ id: 'hq', name: 'HQ', levels: ['Officer', 'Specialist / SPV', 'Manager'] }] }, /masih punya anggota/); no(db, 'dimas', 'saveTeams', { teams: [{ id: 'hq', name: 'HQ', levels: ['Officer'] }] }, /masih di level Manager/);
 });
 
 test('Google adapter: identity from Google, text-only cells, survives a round trip', () => {
@@ -139,9 +140,10 @@ test('Google adapter: identity from Google, text-only cells, survives a round tr
     getDataRange: () => ({ getValues: () => { const w = d[0].length; return d.map(r => Array.from({ length: w }, (_, i) => r[i] ?? '')); } }),
     getRange: (r, c, h, w) => ({ setValues(v) { v.forEach((row, i) => d[r - 1 + i] = row.map(x => { if (typeof x === 'string' && x[0] === "'") return x.slice(1); assert.ok(r === 1 || x === '', 'unprotected cell: ' + x); return x; })); return this; }, setFontWeight() { return this; } }) }; return s; };
   const ss = { getSheets: () => [sheet()], insertSheet: n => sheet().setName(n), getSheetByName: n => sheets[n], getId: () => 'DB', getUrl: () => 'u' };
+  const blobs = [], drive = { createFolder: n => ({ getId: () => 'DIR' }), getFolderById: id => ({ createFile: b => { assert.equal(id, 'DIR'); blobs.push(b); return { getId: () => 'B' + (blobs.length - 1) }; } }), getFileById: id => ({ getBlob: () => ({ getBytes: () => blobs[Number(id.slice(1))].bytes }) }), getRootFolder: () => ({ getOwner: () => ({ getEmail: () => 'Boss@co.example' }) }) };
   const ctx = vm.createContext({ console: { log() {}, error() {} }, SpreadsheetApp: { create: () => ss, openById: () => ss, flush() {} }, PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k], getProperties: () => props, setProperty: (k, v) => props[k] = v }) },
     Session: { getEffectiveUser: () => ({ getEmail: () => 'Boss@co.example' }), getActiveUser: () => ({ getEmail: () => active }) }, LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
-    Utilities: { formatDate: () => T }, ScriptApp: { getService: () => ({ getUrl: () => 'https://app' }) }, MailApp: { sendEmail: m => mails.push(m) }, HtmlService: {} });
+    Utilities: { formatDate: () => T, base64Decode: s => Buffer.from(s, 'base64'), base64Encode: b => Buffer.from(b).toString('base64'), newBlob: (bytes, type, name) => ({ bytes, type, name }) }, ScriptApp: { getService: () => ({ getUrl: () => 'https://app' }) }, DriveApp: drive, MailApp: { sendEmail: m => mails.push(m) }, HtmlService: {} });
   vm.runInContext(fs.readFileSync(__dirname + '/../src/core.js', 'utf8') + fs.readFileSync(__dirname + '/../src/Server.gs', 'utf8'), ctx);
   ctx.setup(); assert.throws(() => ctx.setup(), /Already/);
   const boss = ctx.api('view').view; assert.equal(boss.me.access.settings, 'admin');
@@ -149,11 +151,47 @@ test('Google adapter: identity from Google, text-only cells, survives a round tr
   assert.equal(ctx.api('saveUser', { isNew: true, id: 'ana@co.example', name: '=IMPORTXML("x")', title: '', team: 'consultant', active: true, access: all }).ok, true);
   const board = n => ctx.api('saveUser', { isNew: true, id: n + '@co.example', name: n, title: '', team: 'hq', bod: true, active: true, access: all }); assert.equal(board('one').ok, true);
   assert.equal(ctx.api('saveRules', { emailNotices: true }).ok, true);
-  active = 'ana@co.example'; const sent = ctx.api('submitFinance', fin({ amount: 250000 })); assert.equal(sent.ok, true, sent.message);
+  const head = sheets.projects.d[0], put = { id: 'OFC26-001', name: 'Office', client: 'Internal', status: 'Active', lead: 'one@co.example', members: '[]', start: T, end: T, value: 0, progress: 0, budget: JSON.stringify([{ id: 'L1', category: 'Direct cost', item: 'Paper', amount: 300000 }]), kind: 'office', division: 'hq' };
+  sheets.projects.d.push(head.map(h => put[h] ?? ''));
+  active = 'ana@co.example'; assert.match(ctx.api('submitFinance', fin({ amount: 300001 })).message, /more than what is left/); const sent = ctx.api('submitFinance', fin({ amount: 250000, file: PDF })); assert.equal(sent.ok, true, sent.message);
   assert.deepEqual(mails[0].to, 'boss@co.example'); assert.ok(!mails[0].body.includes('250'));
   active = 'boss@co.example'; assert.equal(ctx.api('decide', { id: sent.id, approve: true }).ok, false, 'no signature'); assert.equal(ctx.api('decide', { id: sent.id, approve: true, sign: SIGN }).ok, true);
   active = 'one@co.example'; const r = ctx.api('decide', { id: sent.id, approve: true, sign: SIGN }); assert.equal(r.ok, true, r.message); assert.equal(ctx.api('signatures', { id: sent.id }).signs[1], SIGN);
   assert.equal(r.view.requests[0].status, 'Approved'); assert.equal(r.view.requests[0].amount, 250000); assert.equal(mails[1].to, 'one@co.example'); assert.equal(mails[2].to, 'ana@co.example');
+  assert.equal(blobs.length, 1); assert.match(blobs[0].name, /^FN-.* bill\.pdf$/); assert.equal(ctx.api('file', { id: sent.id }).data, PDF.data); assert.equal(ctx.api('wallpaper').ok, false);
+  sheets.requests.d.forEach(row => row.splice(-2)); active = 'boss@co.example'; ctx.upgrade(); assert.equal(sheets.requests.d[0].at(-1), 'file'); active = 'one@co.example';
   assert.equal(sheets.requests.d.length, 2); assert.equal(sheets.users.d[2][1], '=IMPORTXML("x")');
   active = 'spy@co.example'; assert.equal(ctx.api('view').denied, true); active = ''; assert.equal(ctx.api('view').denied, true);
+});
+
+test('money comes off one budget item, never more than what is left on it', () => {
+  const db = fresh(), pid = db.projects[0].id, f = o => fin({ projectId: pid, budgetLine: 'L4', ...o }), left = (w, item) => ok(db, w, 'view').view.charge.find(c => c.id === pid).items.find(i => i.id === item).left;
+  assert.equal(left('laras', 'L4'), 6500000); assert.equal(left('fajar', 'L4'), undefined, 'a member does not see the balance');
+  no(db, 'laras', 'submitFinance', f({ amount: 6500001 }), /Only Rp 6\.500\.000 is left for "Panel/); no(db, 'fajar', 'submitFinance', f({ amount: 6500001 }), /more than what is left/);
+  no(db, 'laras', 'submitFinance', f({ budgetLine: 'L9' }), /budget item/); no(db, 'laras', 'submitFinance', f({ projectId: '' }), /Choose the project/); no(db, 'intan', 'submitFinance', f(), /project you are on/); no(db, 'wulan', 'submitFinance', f({ projectId: db.projects[8].id }), /not approved/);
+  const id = ok(db, 'fajar', 'submitFinance', f({ amount: 6000000 })).id; assert.equal(left('laras', 'L4'), 500000, 'waiting money is already held');
+  const seen = ok(db, 'bima', 'view').view.requests.find(r => r.id === id); assert.equal(seen.budgetItem, 'Panel and dashboards'); assert.equal(seen.items.find(i => i.id === 'L4').left, 6500000); assert.equal(ok(db, 'fajar', 'view').view.requests.find(r => r.id === id).items, undefined);
+  ok(db, 'bima', 'decide', { id, approve: false, note: 'No' }); assert.equal(left('laras', 'L4'), 6500000, 'a refusal gives it back');
+  no(db, 'reza', 'submitTrip', { title: 'x', category: 'Claim after the trip', start: T, end: T, projectId: db.projects[2].id, budgetLine: 'L2', lines: [{ category: 'Transport', item: 'x', amount: 2e7 }] }, /more than what is left/);
+});
+test('a revised budget keeps what was already charged, also when it comes from Excel without ids', () => {
+  const db = fresh(), p = db.projects[1], was = p.budget.map(l => ({ category: l.category, item: l.item, amount: l.amount })), send = lines => ({ projectId: p.id, lines });
+  no(db, 'tiara', 'submitBudget', send([was[0]]), /Media monitoring" already has Rp 57\.000\.000/); no(db, 'tiara', 'submitBudget', send([was[0], { ...was[1], amount: 56e6 }]), /cannot go below/);
+  const id = ok(db, 'tiara', 'submitBudget', send([{ ...was[0], item: 'Extra', amount: 1e6 }, { ...was[1], amount: 80e6 }, was[0]])).id; assert.deepEqual(Core.find(db.requests, id).lines.map(l => l.id), ['L3', 'L2', 'L1']);
+});
+test('uploads: one real document, checked by its content, opened only by people who may see it', () => {
+  const db = fresh(), m = f => ({ category: 'Dental', amount: 100000, start: T, file: f });
+  for (const f of [{ name: 'a.pdf', data: 'PGh0bWw+' }, { name: 'a.html', data: PDF.data }, { name: 'a.pdf', data: PDF.data + '"><' }, { name: 'a.exe', data: 'TVqQAAMA' }]) no(db, 'tiara', 'submitMedical', m(f), /must be a PDF/);
+  no(db, 'tiara', 'submitMedical', m({ name: 'a.pdf', data: 'JVBERi0x' + 'AAAA'.repeat(1750000) }), /bigger than 5 MB/); no(db, 'laras', 'submitFinance', fin({ category: 'Reimbursement' }), /receipt is required/);
+  const id = ok(db, 'tiara', 'submitMedical', m({ ...PDF, name: '../../<b>bill.pdf' })).id; assert.ok(!/[<>\/]/.test(Core.find(db.requests, id).file.name)); assert.ok(!JSON.stringify(db.requests).includes(PDF.data));
+  for (const w of ['tiara', 'sekar', 'bima']) assert.equal(run(db, w, 'file', { id }).data, PDF.data); for (const w of ['dimas', 'laras', 'raka']) no(db, w, 'file', { id }, /cannot open/);
+  assert.equal(ok(db, 'dimas', 'view').view.requests.find(r => r.id === id).file, null);
+});
+test('initiatives belong to Research and Creative, and only an admin changes the background', () => {
+  const db = fresh(), p = { kind: 'initiative', name: 'Lab', division: 'creative', lead: em('citra'), members: [], start: T, end: T, goal: 'Try' };
+  for (const w of ['ratna', 'laras', 'wulan', 'putri', 'dimas']) { assert.ok(!ok(db, w, 'view').view.me.can.adds.includes('initiative'), w); no(db, w, 'saveProject', p, /initiatives/); }
+  no(db, 'citra', 'saveProject', { ...p, members: [em('laras')] }, /not in the Research or Creative/); ok(db, 'citra', 'saveProject', { ...p, members: [em('nadine')] });
+  for (const w of ['laras', 'wulan', 'putri']) assert.ok(!ok(db, w, 'view').view.projects.some(x => x.kind === 'initiative'), w);
+  const jpg = { name: 'w.jpg', data: '/9j/4AAQ' }; no(db, 'sekar', 'saveRules', { background: { id: 'dusk' } }, /bukan admin/); no(db, 'dimas', 'saveRules', { background: { id: 'x' } }, /latar/); no(db, 'dimas', 'saveRules', { background: { id: 'custom', file: PDF } }, /JPG atau PNG/);
+  ok(db, 'dimas', 'saveRules', { background: { id: 'custom', file: jpg } }); assert.equal(run(db, 'laras', 'wallpaper').data, jpg.data); assert.equal(ok(db, 'dimas', 'saveRules', { background: { id: 'dusk' } }).view.background.id, 'dusk');
 });

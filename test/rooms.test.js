@@ -1,7 +1,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const Core = require('../src/core.js'); global.Core = Core; const Mores = require('../src/mores.js'); global.Mores = Mores; const Demo = require('../src/demo.js');
 const T = '2026-06-15', em = k => k + '@demo.example', at = d => ({ now: d + 'T04:00:00.000Z', today: d });
-const fresh = () => Demo.build(T), SIGN = 'M20 50L30 40L40 55L50 38L60 56L70 40L80 52L90 44', run = (db, who, a, p, d) => Core.handle(db, em(who), a, p && p.approve === true && !('sign' in p) ? { ...p, sign: SIGN } : p, at(d || T));
+const PDF = { name: 'bill.pdf', data: 'JVBERi0xLjQK' }, keep = db => Object.assign(db, { store: () => 'F1', fetch: () => PDF.data }), fresh = () => keep(Demo.build(T)), SIGN = 'M20 50L30 40L40 55L50 38L60 56L70 40L80 52L90 44', run = (db, who, a, p, d) => Core.handle(db, em(who), a, p && p.approve === true && !('sign' in p) ? { ...p, sign: SIGN } : p, at(d || T));
 const ok = (db, who, a, p, d) => { const r = run(db, who, a, p, d); assert.equal(r.ok, true, r.message); return r; };
 const no = (db, who, a, p, re, d) => { const b = JSON.stringify({ ...db, dirty: 0 }), r = run(db, who, a, p, d); assert.equal(r.ok, false, 'should be refused'); assert.match(r.message, re); assert.equal(JSON.stringify({ ...db, dirty: 0 }), b, 'a refusal changes nothing'); };
 const view = (db, who, d) => ok(db, who, 'view', {}, d).view;
@@ -9,24 +9,24 @@ const L = (...n) => n.map(a => ({ category: 'Transport', item: 'x', amount: a })
 
 test('trip: HR, finance, advance, real costs, settlement, and the project pays the real cost', () => {
   const db = fresh(), pid = db.projects[0].id, before = view(db, 'laras').projects.find(p => p.id === pid).money.spent;
-  const t = { title: 'Solo', category: 'Advance before the trip', start: '2026-06-20', end: '2026-06-22', projectId: pid, lines: L(3e6, 1e6) };
+  const t = { title: 'Solo', category: 'Advance before the trip', start: '2026-06-20', end: '2026-06-22', projectId: pid, budgetLine: 'L2', lines: L(3e6, 1e6) };
   no(db, 'laras', 'submitTrip', { ...t, start: '2026-06-01' }, /before you travel/); no(db, 'laras', 'submitTrip', { ...t, lines: [] }, /lines/); no(db, 'intan', 'submitTrip', t, /project you are on/);
   const id = ok(db, 'laras', 'submitTrip', t).id;
   no(db, 'bima', 'decide', { id, approve: true }, /not waiting/); ok(db, 'sekar', 'decide', { id, approve: true }); ok(db, 'bima', 'decide', { id, approve: true }); ok(db, 'raka', 'decide', { id, approve: true });
-  no(db, 'laras', 'fileTripCosts', { id, lines: L(1), link: 'https://a.b/c' }, /advance is paid/, '2026-06-23');
-  ok(db, 'bima', 'markPaid', { id }); no(db, 'laras', 'fileTripCosts', { id, lines: L(1), link: 'https://a.b/c' }, /started/);
-  no(db, 'tiara', 'fileTripCosts', { id, lines: L(1), link: 'https://a.b/c' }, /filed/, '2026-06-23');
-  const D = '2026-06-23'; ok(db, 'laras', 'fileTripCosts', { id, lines: L(5e6), link: 'https://a.b/c' }, D);
+  no(db, 'laras', 'fileTripCosts', { id, lines: L(1), file: PDF }, /advance is paid/, '2026-06-23');
+  ok(db, 'bima', 'markPaid', { id }); no(db, 'laras', 'fileTripCosts', { id, lines: L(1), file: PDF }, /started/);
+  no(db, 'tiara', 'fileTripCosts', { id, lines: L(1), file: PDF }, /filed/, '2026-06-23');
+  const D = '2026-06-23'; ok(db, 'laras', 'fileTripCosts', { id, lines: L(5e6), file: PDF }, D);
   no(db, 'laras', 'settleTrip', { id, approve: true }, /never their own/, D); no(db, 'galih', 'settleTrip', { id, approve: true }, /finance admin/, D);
   no(db, 'bima', 'settleTrip', { id, approve: false }, /reason/, D); ok(db, 'bima', 'settleTrip', { id, approve: false, note: 'Hotel bill missing' }, D);
-  ok(db, 'laras', 'fileTripCosts', { id, lines: L(35e5), link: 'https://a.b/c' }, D); no(db, 'bima', 'settleTrip', { id, approve: true, sign: '' }, /signature/, D); ok(db, 'bima', 'settleTrip', { id, approve: true }, D);
+  ok(db, 'laras', 'fileTripCosts', { id, lines: L(35e5), file: PDF }, D); no(db, 'bima', 'settleTrip', { id, approve: true, sign: '' }, /signature/, D); ok(db, 'bima', 'settleTrip', { id, approve: true }, D);
   assert.equal(view(db, 'laras', D).projects.find(p => p.id === pid).money.spent, before + 35e5);
   no(db, 'bima', 'settleTrip', { id, approve: true }, /settle/, D);
 });
 test('trip claimed afterwards is paid at settlement, never as an advance', () => {
   const db = fresh(), id = ok(db, 'tiara', 'submitTrip', { title: 'Bogor', category: 'Claim after the trip', start: T, end: T, projectId: '', lines: L(5e5) }).id;
   ok(db, 'sekar', 'decide', { id, approve: true }); ok(db, 'bima', 'decide', { id, approve: true }); ok(db, 'galih', 'decide', { id, approve: true }); no(db, 'bima', 'markPaid', { id }, /paid/);
-  ok(db, 'tiara', 'fileTripCosts', { id, lines: L(6e5), link: 'https://a.b/c' }); ok(db, 'bima', 'settleTrip', { id, approve: true }); assert.equal(Core.find(db.requests, id).status, 'Paid');
+  ok(db, 'tiara', 'fileTripCosts', { id, lines: L(6e5), file: PDF }); ok(db, 'bima', 'settleTrip', { id, approve: true }); assert.equal(Core.find(db.requests, id).status, 'Paid');
 });
 const TABLE = 'Person\tBasic salary\tBPJS\tPPh 21\nlaras@demo.example\tRp 18.500.000\t-555.000\t(925.000)\narga@demo.example\t10,500,000\t\t-';
 test('payroll: two people, and nothing leaks before or beyond', () => {
@@ -78,11 +78,11 @@ test('assets: HR manages them, people see only their own and no prices', () => {
 });
 test('switch-over keeps each project total and only a settings admin can do it', () => {
   const db = Demo.front(T); db.mores = Mores.read(Demo.sheets(T)); const live = view(db, 'raka').projects.map(p => p.money.spent); assert.ok(live[0] > 0);
-  no(db, 'raka', 'savePayroll', { period: '2026-07', text: TABLE }, /Mores App/); no(db, 'bima', 'switchOver', {}, /settings admin/); ok(db, 'dimas', 'switchOver'); delete db.mores;
+  no(db, 'raka', 'savePayroll', { period: '2026-07', text: TABLE }, /Mores App/); no(db, 'bima', 'switchOver', {}, /admin/); ok(db, 'dimas', 'switchOver'); delete db.mores;
   db.requests = []; db.payruns = []; assert.deepEqual(view(db, 'raka').projects.map(p => p.money.spent), live); no(db, 'dimas', 'switchOver', {}, /not connected/);
 });
 test('requests that cross the switch: old receipts stay in the old app, leave already begun can be entered', () => {
-  const db = Demo.front('2026-12-23'); db.mores = Mores.read(Demo.sheets('2026-12-23')); const J = '2027-01-05', med = d => ({ category: 'Dental', amount: 1e6, start: d, link: 'https://a.b/c' }), lv = (a, b) => ({ category: 'Annual leave', start: a, end: b });
+  const db = keep(Demo.front('2026-12-23')); db.mores = Mores.read(Demo.sheets('2026-12-23')); const J = '2027-01-05', med = d => ({ category: 'Dental', amount: 1e6, start: d, file: PDF }), lv = (a, b) => ({ category: 'Annual leave', start: a, end: b });
   ok(db, 'sekar', 'saveRules', { holidays: ['2027-01-01'] }, '2026-12-28'); ok(db, 'dimas', 'switchOver', {}, '2027-01-01'); delete db.mores;
   no(db, 'laras', 'submitMedical', med('2026-12-20'), /old Mores App/, J); ok(db, 'laras', 'submitMedical', med('2027-01-04'), J); ok(db, 'laras', 'submitMedical', med('2027-12-30'), '2028-01-05');
   no(db, 'tiara', 'submitLeave', lv('2026-12-30', '2026-12-31'), /past/, J); ok(db, 'tiara', 'submitLeave', lv('2027-01-04', '2027-01-08'), J); assert.equal(view(db, 'tiara', J).me.leave.held, 5);

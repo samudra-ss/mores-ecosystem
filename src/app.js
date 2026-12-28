@@ -2,7 +2,7 @@
   'use strict';
   var LIVE = typeof google !== 'undefined' && google.script && google.script.run;
   var MARK = '__MARK__', MARK_LIGHT = '__MARK_LIGHT__', TEMPLATE = '__TEMPLATE__';
-  var V = null, S = { page: 'dashboard', tab: '', project: '', people: 'table', q: '', team: '', status: '', tq: '', ttype: '', tstat: '' }, busy = false;
+  var V = null, S = { page: 'dashboard', tab: '', project: '', people: 'table', q: '', team: '', status: '', tq: '', ttype: '', tstat: '', kind: '', pq: '', pt: '' }, busy = false;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var app = $('#app'), dlg = $('#dlg');
 
@@ -16,9 +16,9 @@
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
   function month(p) { return new Date(p + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }); }
   function pct(a, b) { return b > 0 ? Math.max(0, Math.min(100, a / b * 100)) : 0; }
-  function lab(m) { return { hr: 'Human Resource', finance: 'The Financier', project: 'The Project', report: 'The Report', settings: 'Settings', payroll: 'Payroll' }[m]; }
+  function lab(m) { return { approvals: 'Approvals', initiative: 'The Initiative', hr: 'Human Resource', finance: 'The Financier', project: 'The Project', report: 'The Report', settings: 'Pengaturan', payroll: 'Payroll' }[m]; }
   function roleName(r) { return { user: 'User', approval: 'Approval', admin: 'Admin', bod: 'BOD' }[r]; }
-  var I = { ext: 'M8 5h11v11M19 5 6 18', dashboard: 'M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z', hr: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 7M18 15c3 .6 4 2.800 4 6', finance: 'M3 7h18v12H3zM3 11h18M7 15h4', project: 'M3 6h7l2 3h9v11H3z', report: 'M5 3h10l4 4v14H5zM9 17v-4M12 17v-7M15 17v-2', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', plus: 'M12 5v14M5 12h14', list: 'M4 6h16M4 12h16M4 18h16', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', x: 'M6 6l12 12M18 6L6 18', down: 'M12 4v11M7 11l5 5 5-5M5 20h14', back: 'M15 5l-7 7 7 7', out: 'M14 4h5v16h-5M4 12h11M11 8l4 4-4 4' };
+  var I = { approvals: 'M4 12.500l4 4L18 6M14 16.500l1 1L22 9', initiative: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.6.5 1 1.300 1 2.100h5c0-.8.4-1.600 1-2.100A6 6 0 0 0 12 3z', more: 'M5 11.200a.8.8 0 1 0 0 1.600.8.8 0 0 0 0-1.600zM12 11.200a.8.8 0 1 0 0 1.600.8.8 0 0 0 0-1.600zM19 11.200a.8.8 0 1 0 0 1.600.8.8 0 0 0 0-1.600z', file: 'M6 3h8l4 4v14H6zM14 3v5h4', ext: 'M8 5h11v11M19 5 6 18', dashboard: 'M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z', hr: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 7M18 15c3 .6 4 2.800 4 6', finance: 'M3 7h18v12H3zM3 11h18M7 15h4', project: 'M3 6h7l2 3h9v11H3z', report: 'M5 3h10l4 4v14H5zM9 17v-4M12 17v-7M15 17v-2', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', plus: 'M12 5v14M5 12h14', list: 'M4 6h16M4 12h16M4 18h16', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', x: 'M6 6l12 12M18 6L6 18', down: 'M12 4v11M7 11l5 5 5-5M5 20h14', back: 'M15 5l-7 7 7 7', out: 'M14 4h5v16h-5M4 12h11M11 8l4 4-4 4' };
   function icon(n) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="' + I[n] + '"/></svg>'; }
 
   // ---------- people ----------
@@ -67,7 +67,12 @@
   function reqLine(r) { return '<button type="button" class="line" data-a="req" data-v="' + esc(r.id) + '">' + av(person(r.owner)) + '<span class="grow"><strong>' + esc(r.title) + '</strong><span class="small mute">' + esc(r.owner === V.me.id ? day(r.createdAt) : person(r.owner).name) + (r.projectName ? ', ' + esc(r.projectName) : '') + '</span></span><span class="num"><strong>' + size(r) + '</strong>' + pill(r.status) + '</span></button>'; }
 
   // ---------- pages ----------
-  function deskTab(mod) { var n = queue(mod).length; return n || V.me.access[mod] !== 'user' || (mod === 'finance' && V.me.bod) ? [['queue', 'Approvals', n]] : []; }
+  /** Payroll waits for a signature too, but it is not a request. */
+  function payWait() { return (V.payruns || []).filter(function (x) { return x.canDecide; }); }
+  function signs() { var a = V.me.access; return V.me.bod || a.hr !== 'user' || a.finance !== 'user' || a.project !== 'user' || a.payroll !== 'user' || (V.mores && V.mores.approver) || queue().length > 0 || V.requests.some(byMe) || V.projects.some(function (p) { return p.lead === V.me.id && open_(p); }); }
+  function byMe(r) { return !r.ext && r.decisions.some(function (d) { return d.by === V.me.id; }); }
+  function runsInitiatives() { return V.lists.initiativeTeams.indexOf(V.me.team) >= 0; }
+  function menus() { return ['dashboard'].concat(signs() ? ['approvals'] : [], ['hr', 'finance', 'project'], runsInitiatives() || kinds('initiative').length ? ['initiative'] : [], ['report', 'settings']); }
   function dash() { return V.projects.filter(function (p) { return p.money; }); }
   function kinds(k) { return V.projects.filter(function (p) { return p.kind === k; }); }
   var TABS = {
@@ -76,15 +81,17 @@
       var m = V.me, a = m.access, runs = V.projects.some(function (p) { return p.lead === m.id && open_(p); }) || m.division.length;
       return [].concat(m.bod ? [['bod', 'BOD']] : [], a.settings === 'admin' ? [['admin', 'All transactions']] : [], a.finance !== 'user' ? [['finance', 'Finance']] : [], a.hr !== 'user' && !V.mores ? [['hr', 'HR']] : [], a.project !== 'user' ? [['project', 'Projects']] : [], [['me', 'My dashboard']], runs ? [['lead', 'What you run']] : []);
     },
-    hr: function () { return V.mores ? [['apps', 'Services'], ['people', 'People']] : [['leave', 'Off days'], ['medical', 'Medical reimbursement'], ['trips', 'Business trips'], ['payslips', 'Payslips'], ['assets', 'Assets'], ['people', 'People']].concat(deskTab('hr'), V.me.access.hr !== 'user' ? [['all', 'All HR requests']] : []); },
-    finance: function () { return V.mores ? [['mine', 'My submissions']].concat(V.mores.approver || queue('finance').length || V.me.access.finance !== 'user' ? [['queue', 'Approvals', queue('finance').length]] : [], V.mores.approver || V.mores.finance || V.me.access.finance !== 'user' ? [['all', V.mores.finance ? 'All submissions' : 'All I can see']] : []) : [['mine', 'My submissions']].concat(deskTab('finance'), V.me.access.finance !== 'user' ? [['all', 'All submissions']] : [], V.me.access.finance === 'admin' ? [['pay', 'To pay', V.requests.filter(function (r) { return r.canPay || r.canSettle; }).length]] : [], V.payruns ? [['payroll', 'Payroll', V.payruns.filter(function (r) { return r.canDecide; }).length]] : []); },
+    hr: function () { return V.mores ? [['apps', 'Services'], ['people', 'People']] : [['leave', 'Off days'], ['medical', 'Medical reimbursement'], ['trips', 'Business trips'], ['payslips', 'Payslips'], ['assets', 'Assets'], ['people', 'People']].concat(V.me.access.hr !== 'user' ? [['all', 'All HR requests']] : []); },
+    finance: function () { return V.mores ? [['mine', 'My submissions']].concat(V.mores.approver || V.mores.finance || V.me.access.finance !== 'user' ? [['all', V.mores.finance ? 'All submissions' : 'All I can see']] : []) : [['mine', 'My submissions']].concat(V.me.access.finance !== 'user' ? [['all', 'All submissions']] : [], V.me.access.finance === 'admin' ? [['pay', 'To pay', V.requests.filter(function (r) { return r.canPay || r.canSettle; }).length]] : [], V.payruns ? [['payroll', 'Payroll']] : []); },
     project: function () {
       var p = S.project && proj(), adds = V.me.can.adds, tasks = V.mores ? [] : [['tasks', 'Tasks']];
       if (p) return p.money ? [['overview', 'Dashboard']].concat(live(p) ? tasks : [], [['budget', 'Budget'], ['spending', 'Spending']], p.kind === 'project' ? [['billing', 'Billing']] : []) : [['about', 'About']].concat(live(p) ? tasks : []);
-      return [['list', 'Projects'], ['initiatives', 'Initiatives']].concat(kinds('office').length || adds.indexOf('office') >= 0 ? [['office', 'Office budgets']] : [], V.mores ? [] : [['tasks', 'Tasks'], ['agenda', 'Agenda']], V.mores && V.mores.projects ? [['setup', 'Not set up yet', V.mores.projects.length]] : [], deskTab('project'));
+      return [['list', 'Projects']].concat(kinds('office').length || adds.indexOf('office') >= 0 ? [['office', 'Office budgets']] : [], V.mores ? [] : [['tasks', 'Tasks'], ['agenda', 'Agenda']], V.mores && V.mores.projects ? [['setup', 'Not set up yet', V.mores.projects.length]] : []);
     },
+    initiative: function () { return S.project && proj() ? TABS.project() : [['list', 'Initiatives']].concat(kinds('initiative').some(function (p) { return p.money; }) ? [['items', 'Budget per item']] : []); },
+    approvals: function () { return [['queue', 'Waiting for you', queue().length + payWait().length], ['open', 'All pending', 0], ['done', 'Signed by you', 0]]; },
     report: function () { return [['me', 'My report']].concat(dash().length ? [['projects', 'Project budgets']] : [], V.me.bod || V.me.can.reviewAll ? [['transactions', 'Transactions']] : [], V.me.can.seeCompany ? [['company', 'Company']] : []); },
-    settings: function () { return [['look', 'Appearance']].concat(V.me.access.settings === 'admin' ? [['roles', 'People and roles'], ['teams', 'Teams and levels']] : [], ['hr', 'finance', 'settings'].some(function (m) { return V.me.access[m] === 'admin'; }) ? [['rules', 'Rules']] : [], V.audit ? [['log', 'Activity log']] : []); }
+    settings: function () { return [['look', 'Tampilan']].concat(V.me.access.settings === 'admin' ? [['roles', 'Orang dan peran'], ['teams', 'Tim dan level'], ['flow', 'Alur persetujuan'], ['back', 'Latar belakang']] : [], ['hr', 'finance', 'settings'].some(function (m) { return V.me.access[m] === 'admin'; }) ? [['rules', 'Aturan']] : [], V.audit ? [['log', 'Log aktivitas']] : []); }
   };
   function live(p) { return p.status !== 'Proposed'; }
 
@@ -101,9 +108,9 @@
         m.planned ? '<div class="use"><strong>' + share(p) + '%</strong>' + bar(m.spent, m.planned, m.waiting) + '</div>' : m.spent ? rp(m.spent) + ' without a budget' : '', m.planned ? '<span class="' + (left < 0 ? 'p-bad' : '') + '">' + (left < 0 ? 'Over by ' + rp(-left) : rp(left)) + '</span>' : '', pill(p.status)] };
     }), none);
   }
-  function queuePanel(l, t) { return '<section class="panel"><div class="row between"><h2>' + t + '</h2>' + (l.length > 6 ? btn('go', 'See all ' + l.length, 'sm', 'queue') : '') + '</div>' + (l.slice(0, 6).map(reqLine).join('') || empty('All caught up.')) + '</section>'; }
+  function queuePanel(l, t) { return '<section class="panel"><div class="row between"><h2>' + t + '</h2>' + (l.length > 6 ? btn('go', 'See all ' + l.length, 'sm', 'approvals/queue') : '') + '</div>' + (l.slice(0, 6).map(reqLine).join('') || empty('All caught up.')) + '</section>'; }
   function days(iso) { return Math.max(0, Math.round((Date.parse(V.today) - Date.parse(iso.slice(0, 10))) / 864e5)); }
-  function waitCard(q) { return metric('peach', q.length ? 'queue' : '', 'Waiting for your signature', q.length, q.length ? 'Oldest from ' + day(q[q.length - 1].createdAt) : 'All caught up', ''); }
+  function waitCard(q) { return metric('peach', q.length ? 'approvals/queue' : '', 'Waiting for your signature', q.length, q.length ? 'Oldest from ' + day(q[q.length - 1].createdAt) : 'All caught up', ''); }
   function divisionCard(id, c) {
     var l = dash().filter(function (p) { return p.division === id && open_(p); }), b = budgetOf(l), u = spentOf(l);
     return '<section class="panel division"><div class="row between"><h2><span class="key k' + teamIdx(id) + '"></span>' + esc(teamName(id)) + '</h2><span class="small mute">' + plural(l.filter(function (p) { return p.kind === 'project'; }).length, 'project') + ', ' + plural(l.filter(function (p) { return p.kind === 'initiative'; }).length, 'initiative') + '</span></div>' +
@@ -137,17 +144,17 @@
     },
     'dashboard/finance': function () {
       var q = queue('finance'), pay = V.requests.filter(function (r) { return r.canPay; }), back = V.requests.filter(function (r) { return r.canSettle; }), l = dash().filter(open_), b = budgetOf(l), u = spentOf(l), type = function (t, c) { return q.filter(function (r) { return r.type === t && (!c || r.category === c); }).length; };
-      return '<div class="stackv"><div class="cards4">' + metric('peach', 'finance/queue', 'Waiting for your signature', q.length, V.mores ? 'Submissions and budgets' : [type('budget') + ' budget', type('finance') - type('finance', 'Reimbursement') + ' fund', type('finance', 'Reimbursement') + type('medical') + ' reimbursement'].join(', '), '') + (V.mores ? metric('lilac', 'finance/all', 'Submissions you can see', V.requests.filter(function (r) { return r.ext; }).length, 'From the Mores finance app', '') : metric('lilac', V.me.access.finance === 'admin' ? 'finance/pay' : '', 'To pay', rps(add(pay, function (r) { return r.amount; })), plural(pay.length, 'request') + (back.length ? ', ' + plural(back.length, 'trip') + ' to settle' : ''), '')) + metric('mint', 'report/projects', 'Approved budget', rps(b), (b ? Math.round(u / b * 100) : 0) + '% used', bar(u, b)) + metric('sky', 'report/projects', 'Budget remaining', rps(b - u), 'Across ' + plural(l.filter(function (p) { return p.money.planned; }).length, 'budget'), '') + '</div>' +
+      return '<div class="stackv"><div class="cards4">' + metric('peach', 'approvals/queue', 'Waiting for your signature', q.length, V.mores ? 'Submissions and budgets' : [type('budget') + ' budget', type('finance') - type('finance', 'Reimbursement') + ' fund', type('finance', 'Reimbursement') + type('medical') + ' reimbursement'].join(', '), '') + (V.mores ? metric('lilac', 'finance/all', 'Submissions you can see', V.requests.filter(function (r) { return r.ext; }).length, 'From the Mores finance app', '') : metric('lilac', V.me.access.finance === 'admin' ? 'finance/pay' : '', 'To pay', rps(add(pay, function (r) { return r.amount; })), plural(pay.length, 'request') + (back.length ? ', ' + plural(back.length, 'trip') + ' to settle' : ''), '')) + metric('mint', 'report/projects', 'Approved budget', rps(b), (b ? Math.round(u / b * 100) : 0) + '% used', bar(u, b)) + metric('sky', 'report/projects', 'Budget remaining', rps(b - u), 'Across ' + plural(l.filter(function (p) { return p.money.planned; }).length, 'budget'), '') + '</div>' +
         queuePanel(q, 'Budgets, fund requests and reimbursements to sign') + '<section class="panel"><div class="row between"><h2>Budgets</h2>' + btn('go', 'Full report', 'sm', 'report/projects') + '</div>' + budgetTable(l, 'No projects yet.') + '</section></div>';
     },
     'dashboard/hr': function () {
       var q = queue('hr'), y = V.today.slice(0, 4), med = V.requests.filter(function (r) { return r.type === 'medical' && (r.status === 'Approved' || r.status === 'Paid') && r.start.slice(0, 4) === y; }), out = V.off.filter(function (o) { return o.start <= V.today && o.end >= V.today; }), up = V.requests.filter(function (r) { return r.type === 'leave' && r.status === 'Pending'; });
-      return '<div class="stackv"><div class="cards4">' + metric('peach', 'hr/queue', 'Waiting for your signature', q.length, [q.filter(function (r) { return r.type === 'leave'; }).length + ' off days', q.filter(function (r) { return r.type === 'medical'; }).length + ' medical', q.filter(function (r) { return r.type === 'trip'; }).length + ' trips'].join(', '), '') + metric('sky', 'hr/leave', 'Off today', out.length, out.length ? 'Back by ' + day(out.map(function (o) { return o.end; }).sort().pop()) : 'Everyone is in', '<div style="margin-top:.5rem">' + cluster(out.map(function (o) { return o.who; }), 5) + '</div>') + metric('lilac', 'hr/all', 'Off days in approval', up.length, 'At any step', '') + metric('mint', 'hr/all', 'Medical approved', rps(add(med, function (r) { return r.amount; })), plural(med.length, 'claim') + ' in ' + y, '') + '</div>' +
+      return '<div class="stackv"><div class="cards4">' + metric('peach', 'approvals/queue', 'Waiting for your signature', q.length, [q.filter(function (r) { return r.type === 'leave'; }).length + ' off days', q.filter(function (r) { return r.type === 'medical'; }).length + ' medical', q.filter(function (r) { return r.type === 'trip'; }).length + ' trips'].join(', '), '') + metric('sky', 'hr/leave', 'Off today', out.length, out.length ? 'Back by ' + day(out.map(function (o) { return o.end; }).sort().pop()) : 'Everyone is in', '<div style="margin-top:.5rem">' + cluster(out.map(function (o) { return o.who; }), 5) + '</div>') + metric('lilac', 'hr/all', 'Off days in approval', up.length, 'At any step', '') + metric('mint', 'hr/all', 'Medical approved', rps(add(med, function (r) { return r.amount; })), plural(med.length, 'claim') + ' in ' + y, '') + '</div>' +
         queuePanel(q, 'Off days, claims and trips to sign') + '<section class="panel"><div class="row"><h2>Who is off, next 14 days</h2></div>' + strip() + '</section></div>';
     },
     'dashboard/project': function () {
       var q = queue('project'), l = dash().filter(open_), wait = V.projects.filter(function (p) { return !live(p); });
-      return '<div class="stackv"><div class="cards4">' + metric('peach', 'project/queue', 'Waiting for your signature', q.length, plural(wait.length, 'proposal') + ' in total', '') + metric('sky', 'project/list', 'Open projects', l.filter(function (p) { return p.kind === 'project'; }).length, 'Across every division', '') + metric('lilac', 'project/initiatives', 'Open initiatives', l.filter(function (p) { return p.kind === 'initiative'; }).length, 'Research and Creative', '') + metric('mint', 'report/projects', 'No approved budget', l.filter(function (p) { return !p.money.planned; }).length, 'Ask the project manager to send one', '') + '</div>' +
+      return '<div class="stackv"><div class="cards4">' + metric('peach', 'approvals/queue', 'Waiting for your signature', q.length, plural(wait.length, 'proposal') + ' in total', '') + metric('sky', 'project/list', 'Open projects', l.filter(function (p) { return p.kind === 'project'; }).length, 'Across every division', '') + metric('lilac', 'initiative/list', 'Open initiatives', l.filter(function (p) { return p.kind === 'initiative'; }).length, 'Research and Creative', '') + metric('mint', 'report/projects', 'No approved budget', l.filter(function (p) { return !p.money.planned; }).length, 'Ask the project manager to send one', '') + '</div>' +
         queuePanel(q, 'New projects and initiatives to sign') + '<section class="panel"><div class="row"><h2>Everything running</h2></div>' + budgetTable(l, 'Nothing running yet.') + '</section></div>';
     },
     'dashboard/lead': function () {
@@ -163,7 +170,7 @@
         (V.mores ? tile('lilac', 'cuti', 'Off days', 'Request', 'Balance and form are in the Mores App') + tile('mint', 'medical', 'Medical', 'Claim', 'Allowance and form are in the Mores App') : metric('lilac', 'hr/leave', 'Off days left', m.leave.left, 'of ' + m.leave.quota + ' this year' + (m.leave.held ? ', ' + m.leave.held + ' waiting' : ''), bar(m.leave.used, m.leave.quota, m.leave.held)) +
         metric('mint', 'hr/medical', 'Medical left', rps(m.medical.left), 'of ' + rps(m.medical.quota) + ' this year', bar(m.medical.used, m.medical.quota, m.medical.held))) +
         (q.length ? waitCard(q) : metric('peach', 'report/me', 'Requests in progress', open.length, open.length ? 'Latest sent ' + day(open[0].createdAt) : 'Nothing waiting', '')) +
-        (m.team === 'hq' && !V.mores ? metric('sky', 'project/tasks', 'Your open tasks', todo.length, todo.filter(late).length ? todo.filter(late).length + ' late' : 'None late', '') : metric('sky', inits ? 'project/initiatives' : 'project/list', inits ? 'Your initiatives' : 'Your projects', inits ? ini : act.length, (inits ? 'And ' + plural(act.length - ini, 'client project') + ', with ' : 'With ') + plural(mates.length, 'teammate'), '<div style="margin-top:.5rem">' + cluster(mates, 5) + '</div>')) + '</div>' +
+        (m.team === 'hq' && !V.mores ? metric('sky', 'project/tasks', 'Your open tasks', todo.length, todo.filter(late).length ? todo.filter(late).length + ' late' : 'None late', '') : metric('sky', inits ? 'initiative/list' : 'project/list', inits ? 'Your initiatives' : 'Your projects', inits ? ini : act.length, (inits ? 'And ' + plural(act.length - ini, 'client project') + ', with ' : 'With ') + plural(mates.length, 'teammate'), '<div style="margin-top:.5rem">' + cluster(mates, 5) + '</div>')) + '</div>' +
         '<div class="two">' + (q.length ? queuePanel(q, 'Waiting for your signature') : '<section class="panel"><div class="row between"><h2>Your latest requests</h2></div>' + (mine().slice(0, 5).map(reqLine).join('') || empty('Nothing filed yet. Use New request to start.')) + '</section>') +
         '<section class="panel"><div class="row between"><h2>Teams</h2><span class="mute small">' + plural(active.length, 'person').replace('persons', 'people') + '</span></div>' + teams(active) + '</section></div>' + (V.mores ? '' : myDay()) +
         '<section class="panel">' + people() + '</section></div>';
@@ -197,11 +204,9 @@
       return '<section class="panel"><div class="row between"><h2>' + (all ? 'Company assets' : 'Assets you hold') + '</h2>' + (all ? btn('asset', 'Add asset', 'main sm', '', 'plus') : '') + '</div>' + table(heads, V.assets.map(row), all ? 'No assets registered yet.' : 'You hold no company assets.') + (all ? '' : '<p class="small mute" style="margin-top:.75rem">Something missing or wrong? Tell HR.</p>') + '</section>';
     },
     'hr/people': function () { return '<section class="panel">' + people() + '</section>'; },
-    'hr/queue': function () { return qPanel('hr', 'Requests waiting for you'); },
     'hr/all': function () { return allPanel(['leave', 'medical', 'trip']); },
 
     'finance/mine': function () { return '<section class="panel"><div class="row between"><h2>My submissions</h2>' + (V.mores ? outBtn('finance', 'New submission', 'main sm') : btn('finance', 'New submission', 'main sm', '', 'plus')) + '</div>' + reqTable(mine('finance'), 'No submissions yet.') + '</section>'; },
-    'finance/queue': function () { return '<div class="stackv"><p class="mute">' + (V.mores ? 'Finance submissions are signed in the Mores finance app. Project budgets are decided here.' : 'Finance signs first. Up to ' + rp(V.rules.oneBodUpTo) + ' one BOD member signs after that, and above it two.') + '</p>' + qPanel('finance', 'Budgets and money requests waiting for you') + '</div>'; },
     'finance/all': function () { return allPanel(['finance', 'medical', 'budget', 'trip']); },
     'finance/pay': function () {
       var l = V.requests.filter(function (r) { return r.canPay; }), t = l.reduce(function (n, r) { return n + r.amount; }, 0);
@@ -216,7 +221,21 @@
     },
 
     'project/list': function () { return cards('project', 'You are not on a project yet.'); },
-    'project/initiatives': function () { return '<p class="mute" style="margin-bottom:1rem">Mores Research and Mores Creative run these for the company itself, not for a client.</p>' + cards('initiative', 'No initiatives you can see yet.'); },
+    'initiative/list': function () { return '<p class="mute" style="margin-bottom:1rem">Only the Research and Creative teams run these, for Mores itself. Each has its own budget, set item by item.</p>' + cards('initiative', 'You are not on an initiative yet.'); },
+    'initiative/items': function () {
+      return '<div class="stackv">' + kinds('initiative').filter(function (p) { return p.money && live(p) && p.status !== 'Closed'; }).map(function (p) {
+        var m = p.money; return '<section class="panel"><div class="row between"><div><h2><button type="button" class="link" data-a="project" data-v="' + esc(p.id) + '">' + esc(p.name) + '</button></h2><span class="small mute">' + esc(teamName(p.division) + ', managed by ' + person(p.lead).name) + '</span></div>' + (p.canBudget && !m.budgetPending ? btn('budget', m.planned ? 'Revise budget' : 'Set budget', 'main sm', p.id, 'plus') : m.budgetPending ? pill('Budget in approval') : '') + '</div>' + itemTable(p) + '</section>';
+      }).join('') + '</div>';
+    },
+
+    'approvals/queue': function () {
+      var q = queue(), runs = payWait();
+      return '<div class="stackv">' + (V.mores ? '<p class="note">Finance submissions are signed in the Mores finance app. Everything else is signed here.</p>' : '') + kindFilter(q.concat(runs.length ? [{ type: 'payroll' }] : [])) + (!S.kind || S.kind === 'Payroll' ? runs.map(function (x) { return '<article class="panel appr">' + av(person(x.by), 'lg') + '<div class="grow"><h2>Payroll, ' + month(x.period) + '</h2><p class="mute">' + esc(person(x.by).name) + ', ' + plural(x.slips.length, 'payslip') + '</p></div><div class="ask"><b>' + rp(x.total) + '</b>' + btn('run', 'Review and sign', 'main', x.id) + '</div></article>'; }).join('') : '') +
+        q.filter(ofKind).map(function (r) { return askCard(r, true); }).join('') + (q.length || runs.length ? '' : '<section class="panel">' + empty('All caught up. New requests for you appear here.') + '</section>') + '</div>';
+    },
+    'approvals/open': function () { var l = V.requests.filter(function (r) { return r.status === 'Pending'; }); return '<div class="stackv"><p class="mute">Everything still waiting that you may open, and who it is with.</p>' + kindFilter(l) + (l.filter(ofKind).map(function (r) { return askCard(r, r.canDecide); }).join('') || '<section class="panel">' + empty('Nothing is pending.') + '</section>') + '</div>'; },
+    'approvals/done': function () { return '<section class="panel">' + reqTable(V.requests.filter(byMe), 'You have not signed anything yet.', true) + '</section>'; },
+
     'project/office': function () { return '<p class="mute" style="margin-bottom:1rem">Yearly or quarterly budgets for running the office. They follow the same approval as a project budget.</p>' + cards('office', 'No office budgets yet.'); },
     'project/tasks': function () {
       var here = V.tasks.filter(function (t) { return S.project ? t.projectId === S.project : !S.own || t.assignee === V.me.id; });
@@ -234,7 +253,6 @@
     'project/setup': function () {
       return '<section class="panel"><div class="row"><h2>In the Mores project list, no team or budget here yet</h2></div>' + table(['Project', 'Client', 'Desk', 'Status', ''], (V.mores.projects || []).map(function (p) { return { c: ['<strong>' + esc(p.name) + '</strong><div class="small mute">' + esc(p.id) + '</div>', esc(p.client), esc(p.desk), esc(p.status), btn('editProject', 'Set up', 'sm', 'new:' + p.id)] }; }), 'Every open project is set up.') + '</section>';
     },
-    'project/queue': function () { return qPanel('project', 'New projects and initiatives waiting for you'); },
     'project/about': function () { var p = proj(); return '<div class="stackv"><div class="two">' + details(p) + crew(p) + '</div><p class="note small">Progress, budget and spending are open to the project manager, the division lead, finance and the BOD.</p></div>'; },
     'project/overview': function () {
       var p = proj(), m = p.money;
@@ -250,7 +268,7 @@
       return '<section class="panel"><div class="row between"><h2>Budget' + (m.planned ? ', ' + rp(m.planned) : '') + '</h2>' + (p.canBudget && !m.budgetPending ? btn('budget', m.planned ? 'Revise budget' : 'Create budget', 'main sm', p.id, 'plus') : '') + '</div>' +
         (m.budgetPending ? '<p class="note warn">A budget is waiting for approval. It takes effect once finance and the BOD have signed.</p><br>' : '') + (!p.canBudget && !m.budgetPending ? '<p class="small mute" style="margin-bottom:1rem">Only the project manager, ' + esc(person(p.lead).name) + ', can set this budget.</p>' : '') +
         (by.length ? '<div class="seg">' + by.map(function (x) { return '<i class="k' + x.i + '" style="flex:' + x.n + '" title="' + esc(x.c + ': ' + rp(x.n)) + '"></i>'; }).join('') + '</div><div class="row" style="gap:.5rem 1.25rem;margin-bottom:1rem">' + by.map(function (x) { return '<span class="row" style="gap:.4rem"><span class="key k' + x.i + '"></span>' + esc(x.c) + ' <strong>' + Math.round(x.n / m.planned * 100) + '%</strong></span>'; }).join('') + '</div>' : '') +
-        table(['Item', 'Category', '#Amount'], m.budget.map(function (l) { return { c: [esc(l.item) + (l.detail ? '<div class="small mute">' + esc(l.detail) + '</div>' : ''), esc(l.category), rp(l.amount)] }; }), 'No approved budget yet.') + '</section>';
+        itemTable(p) + '</section>';
     },
     'project/spending': function () {
       var p = proj(), m = p.money; if (!m) return hidden();
@@ -284,33 +302,53 @@
       return '<section class="panel"><div class="row between"><h2>Allowances in ' + V.today.slice(0, 4) + '</h2>' + (V.me.can.exportCompany ? btn('csvAll', 'Download CSV', 'sm', '', 'down') : '') + '</div>' + table(['Person', 'Off days used', 'Medical used', '#Projects'], V.company.map(function (c) { var u = person(c.id); return { c: ['<span class="row" style="flex-wrap:nowrap">' + av(u) + '<span><strong>' + esc(u.name) + '</strong><div class="small mute">' + esc(teamName(u.team)) + '</div></span></span>', '<div style="min-width:9rem">' + c.leave.used + ' of ' + c.leave.quota + ' days' + bar(c.leave.used, c.leave.quota, c.leave.held) + '</div>', '<div style="min-width:9rem">' + rps(c.medical.used) + ' of ' + rps(c.medical.quota) + bar(c.medical.used, c.medical.quota, c.medical.held) + '</div>', c.projects] }; }), 'Nobody here yet.') + '</section>';
     },
 
+    // Settings speaks Indonesian.
     'settings/look': function () {
-      var p = prefs(), r = function (k, list) { return '<div class="radio">' + list.map(function (o) { return '<button type="button" data-a="pref" data-v="' + k + ':' + o[0] + '" aria-pressed="' + (p[k] === o[0]) + '"' + (o[2] ? ' style="font-size:' + o[2] + 'px"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>'; };
-      return '<section class="panel stackv"><h2>Theme</h2>' + r('theme', [['dark', 'Dark'], ['light', 'Normal']]) + '<h2>Font size</h2>' + r('size', [['small', 'Small', 14], ['normal', 'Normal', 16], ['large', 'Large', 18], ['xlarge', 'Extra large', 20]]) + '<p class="mute small">Saved to your account, so it follows you to any computer.</p></section>';
+      var p = prefs(), pick = function (k, list) { return '<div class="radio">' + list.map(function (o) { return '<button type="button" data-a="pref" data-v="' + k + ':' + o[0] + '" aria-pressed="' + (p[k] === o[0]) + '"' + (o[2] ? ' style="font-size:' + o[2] + 'px"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>'; };
+      return '<section class="panel stackv"><h2>Tema</h2>' + pick('theme', [['light', 'Terang'], ['dark', 'Gelap']]) + '<h2>Ukuran huruf</h2>' + pick('size', [['small', 'Kecil', 14], ['normal', 'Normal', 16], ['large', 'Besar', 18], ['xlarge', 'Sangat besar', 20]]) + '<p class="mute small">Tersimpan di akun Anda, jadi ikut ke komputer mana pun.</p></section>';
+    },
+    'settings/back': function () {
+      var b = V.background || {}, names = { lagoon: 'Laguna', dusk: 'Senja', aurora: 'Aurora', ember: 'Bara', mist: 'Kabut', graphite: 'Grafit' };
+      return '<section class="panel stackv"><div><h2>Latar belakang aplikasi</h2><p class="mute">Pilihan ini langsung berlaku untuk semua orang.</p></div><div class="walls">' + V.lists.backgrounds.map(function (k) { return '<button type="button" data-a="wall" data-v="' + k + '" aria-pressed="' + (b.id === k) + '"><i class="wall" data-wall="' + k + '"></i>' + names[k] + '</button>'; }).join('') + (b.id === 'custom' ? '<button type="button" aria-pressed="true"><i class="wall" data-wall="custom"></i>Gambar sendiri</button>' : '') + '</div>' +
+        '<label class="drop">' + icon('file') + '<span class="grow"><strong>Unggah gambar sendiri</strong><small class="mute">JPG atau PNG. Gambar yang tenang dan tidak ramai paling mudah dibaca.</small></span><input type="file" id="wallfile" accept=".jpg,.jpeg,.png"></label><p class="err" role="alert"></p></section>';
     },
     'settings/roles': function () {
-      var who = { hr: ['File own leave, claims and trips', 'Sign for HR, manage assets', 'Also set allowances and holidays'], payroll: ['Own payslips only', 'See salaries and approve payroll', 'Also prepare payroll and mark it paid'], finance: ['Submit and follow own requests', 'Sign for finance: budgets, funds, reimbursements', 'Also mark things paid, settle trips and set the BOD limit'], project: ['See own projects', 'See all projects, approve new ones', 'Same as approval'], report: ['Own report', 'Company report', 'Also download the company report'], settings: ['Theme and font size', 'Also read the activity log', 'People, roles, teams and rules. Reviews every transaction'] };
-      if (V.mores) { who.hr = ['Opens in the Mores App', 'Opens in the Mores App', 'Opens in the Mores App']; who.finance = ['See own submissions', 'Also sign project budgets', 'Same as approval']; }
-      var lim = rp(V.rules.oneBodUpTo), chain = [['Off days', 'Project manager, HR, then one BOD member. In the HQ Team, or without a project: one level up, HR, then one BOD member'], ['Medical reimbursement', 'HR, then finance'], ['Fund request, reimbursement, vendor payment', 'Finance manager, then one BOD member up to ' + lim + ', two above it'], ['Project, initiative and office budget', 'Sent by the project manager only. Finance manager, then one BOD member up to ' + lim + ', two above it'], ['Business trip', 'HR, finance manager, then the BOD by the same limit'], ['New project or initiative', 'Project approver'], ['Payroll', 'Anyone with the payroll role except the person who prepared it']];
-      return '<div class="stackv"><section class="panel"><div class="row between"><h2>People, levels and roles</h2><div class="row">' + (V.mores && V.mores.toImport ? btn('importPeople', 'Add ' + V.mores.toImport + ' from Mores', 'sm') : '') + btn('user', 'Add person', 'main sm', '', 'plus') + '</div></div>' + table(['Person', 'Team and level'].concat(V.lists.items.map(lab), ['']), V.people.map(function (u) { return { c: ['<strong>' + esc(u.name) + '</strong><div class="small mute">' + esc(u.id) + (u.active ? '' : ', inactive') + '</div>', (u.bod ? '<strong class="p-paid">BOD</strong>' : esc(teamName(u.team)) + '<div class="small ' + (u.level ? 'mute' : 'p-wait') + '">' + esc(u.level || 'No level set') + '</div>')].concat(V.lists.items.map(function (m) { var r = u.access[m] || 'user'; return r === 'user' ? '<span class="mute">User</span>' : '<strong class="' + (r === 'admin' ? 'p-paid' : 'p-wait') + '">' + roleName(r) + '</strong>'; }), [btn('user', 'Edit', 'sm', u.id)]) }; }), '') + '</section>' +
-        '<section class="panel"><div class="row"><h2>Who signs what</h2></div>' + table(['Request', 'Signatures, in order'], chain.map(function (c) { return { c: ['<strong>' + c[0] + '</strong>', c[1]] }; }), '') + '<p class="small mute" style="margin-top:.75rem">Nobody signs their own request, and nobody signs twice. If the only person with a role is the one asking, a BOD member signs that step.</p></section>' +
-        '<section class="panel"><div class="row"><h2>What each role can do</h2></div>' + (V.mores ? '<p class="mute">Who signs or sees finance submissions is still set in the Mores finance settings. Roles here cannot widen it.</p>' : '') + table(['Menu', 'User', 'Approval', 'Admin'], V.lists.items.map(function (m) { return { c: ['<strong>' + lab(m) + '</strong>'].concat(who[m]) }; }), '') + '</section></div>';
+      return '<section class="panel"><div class="row between"><h2>Orang dan peran</h2><div class="row">' + (V.mores && V.mores.toImport ? btn('importPeople', 'Tambah ' + V.mores.toImport + ' dari Mores', 'sm') : '') + btn('user', 'Tambah orang', 'main sm', '', 'plus') + '</div></div>' +
+        '<div class="filters"><input id="p-q" type="search" placeholder="Cari nama atau email" aria-label="Cari orang" value="' + esc(S.pq) + '"><select id="p-t" aria-label="Tim">' + opt([{ v: '', t: 'Semua tim' }].concat(V.teams.map(function (t) { return { v: t.id, t: t.name }; })), S.pt) + '</select></div><div id="rlist">' + roleList() + '</div><p class="small mute">Klik seseorang untuk mengubahnya. Peran yang tidak tertulis berarti User.</p></section>';
+    },
+    'settings/flow': function () {
+      var who = { hr: ['Ajukan cuti, klaim, dan trip sendiri', 'Tanda tangan untuk HR, kelola aset', 'Juga atur hak cuti, plafon, dan hari libur'], payroll: ['Slip gaji sendiri saja', 'Lihat gaji dan setujui payroll', 'Juga siapkan payroll dan tandai sudah dibayar'], finance: ['Ajukan dan pantau pengajuan sendiri', 'Tanda tangan untuk finance: budget, dana, reimbursement', 'Juga tandai sudah dibayar, selesaikan trip, dan atur batas BOD'], project: ['Lihat project sendiri', 'Lihat semua project, setujui project baru', 'Sama dengan Approval'], report: ['Laporan sendiri', 'Laporan perusahaan', 'Juga unduh laporan perusahaan'], settings: ['Tema dan ukuran huruf', 'Juga baca log aktivitas', 'Orang, peran, tim, latar, dan aturan. Meninjau semua transaksi'] };
+      if (V.mores) { who.hr = ['Dibuka di Mores App', 'Dibuka di Mores App', 'Dibuka di Mores App']; who.finance = ['Lihat pengajuan sendiri', 'Juga tanda tangan budget project', 'Sama dengan Approval']; }
+      var lim = rp(V.rules.oneBodUpTo), chain = [['Cuti', 'Project manager, HR, lalu satu BOD. Di HQ Team atau tanpa project: satu level di atasnya, HR, lalu satu BOD'], ['Reimbursement medical', 'HR, lalu finance'], ['Permintaan dana, reimbursement, pembayaran vendor', 'Finance manager, lalu satu BOD sampai ' + lim + ', dua BOD di atasnya. Nilainya tidak boleh melebihi sisa item budget'], ['Budget project, inisiatif, dan kantor', 'Hanya dikirim project manager. Finance manager, lalu satu BOD sampai ' + lim + ', dua BOD di atasnya'], ['Business trip', 'HR, finance manager, lalu BOD dengan batas yang sama'], ['Project atau inisiatif baru', 'Penyetuju project'], ['Payroll', 'Siapa pun dengan peran payroll, kecuali yang menyiapkannya']];
+      return '<div class="stackv"><section class="panel"><div class="row"><h2>Siapa menandatangani apa</h2></div>' + table(['Pengajuan', 'Tanda tangan, berurutan'], chain.map(function (c) { return { c: ['<strong>' + c[0] + '</strong>', c[1]] }; }), '') + '<p class="small mute" style="margin-top:.75rem">Tidak ada yang menandatangani pengajuannya sendiri atau tanda tangan dua kali. Kalau satu-satunya pemegang peran adalah pengaju, BOD menandatangani langkah itu.</p></section>' +
+        '<section class="panel"><div class="row"><h2>Yang bisa dilakukan tiap peran</h2></div>' + (V.mores ? '<p class="mute">Siapa yang menandatangani atau melihat pengajuan finance masih diatur di Mores finance. Peran di sini tidak bisa memperluasnya.</p>' : '') + table(['Menu', 'User', 'Approval', 'Admin'], V.lists.items.map(function (m) { return { c: ['<strong>' + lab(m) + '</strong>'].concat(who[m]) }; }), '') + '</section></div>';
     },
     'settings/teams': function () {
-      var act = [{ v: '', t: 'Nobody yet' }].concat(folk());
-      return '<form data-f="teams" class="stackv"><p class="mute">Levels run from lowest to highest, with commas between them. The next level up signs leave. The division lead can open every project dashboard in the division.</p><div class="pgrid" style="grid-template-columns:repeat(auto-fill,minmax(19rem,1fr))">' + V.teams.concat({ id: '', name: '', levels: [], adds: [], lead: '' }).map(function (t, i) {
+      var act = [{ v: '', t: 'Belum ada' }].concat(folk());
+      return '<form data-f="teams" class="stackv"><p class="mute">Tulis level dari yang terendah ke tertinggi, pisahkan dengan koma. Level di atasnya yang menandatangani cuti. Kepala divisi bisa membuka semua dashboard project di divisinya.</p><div class="pgrid" style="grid-template-columns:repeat(auto-fill,minmax(19rem,1fr))">' + V.teams.concat({ id: '', name: '', levels: [], adds: [], lead: '' }).map(function (t, i) {
         var n = V.people.filter(function (p) { return p.team === t.id && !p.bod; }).length;
-        return '<section class="pcard" data-team="' + esc(t.id) + '"><div class="row between"><h2>' + (t.id ? '<span class="key k' + Math.min(i, 5) + '"></span>' : '') + esc(t.name || 'Add a team') + '</h2><span class="mute small">' + (t.id ? n + (n === 1 ? ' person' : ' people') : '') + '</span></div><label class="f"><span>Name</span><input data-k="name" value="' + esc(t.name) + '"></label><label class="f"><span>Levels, lowest first</span><input data-k="levels" value="' + esc((t.levels || []).join(', ')) + '"></label><label class="f"><span>Division lead</span><select data-k="lead">' + opt(act, t.lead) + '</select></label><div><span class="small mute">May propose</span>' + [['project', 'Client projects'], ['initiative', 'Initiatives'], ['office', 'Office budgets']].map(function (k) { return '<label class="check"><input type="checkbox" value="' + k[0] + '"' + ((t.adds || []).indexOf(k[0]) >= 0 ? ' checked' : '') + '> ' + k[1] + '</label>'; }).join('') + '</div></section>';
-      }).join('') + '</div><p class="mute small">Clear a name to remove an empty team.</p><p class="err"></p><div><button class="btn main">Save teams</button></div></form>';
+        return '<section class="pcard" data-team="' + esc(t.id) + '"><div class="row between"><h2>' + (t.id ? '<span class="key k' + Math.min(i, 5) + '"></span>' : '') + esc(t.name || 'Tambah tim') + '</h2><span class="mute small">' + (t.id ? n + ' orang' : '') + '</span></div><label class="f"><span>Nama</span><input data-k="name" value="' + esc(t.name) + '"></label><label class="f"><span>Level, terendah dulu</span><input data-k="levels" value="' + esc((t.levels || []).join(', ')) + '"></label><label class="f"><span>Kepala divisi</span><select data-k="lead">' + opt(act, t.lead) + '</select></label><div><span class="small mute">Boleh mengusulkan</span>' + [['project', 'Project klien'], ['initiative', 'Inisiatif'], ['office', 'Budget kantor']].filter(function (k) { return k[0] !== 'initiative' || V.lists.initiativeTeams.indexOf(t.id) >= 0; }).map(function (k) { return '<label class="check"><input type="checkbox" value="' + k[0] + '"' + ((t.adds || []).indexOf(k[0]) >= 0 ? ' checked' : '') + '> ' + k[1] + '</label>'; }).join('') + '</div></section>';
+      }).join('') + '</div><p class="mute small">Kosongkan nama untuk menghapus tim yang tidak punya anggota. Inisiatif hanya untuk Research dan Creative.</p><p class="err"></p><div><button class="btn main">Simpan tim</button></div></form>';
     },
     'settings/rules': function () {
       var r = V.rules, a = V.me.access, f = function (k, t, v, hint, x) { return '<label class="f"><span>' + t + '</span><input id="r-' + k + '" name="' + k + '" value="' + esc(v) + '" ' + (x || '') + '><small class="mute">' + hint + '</small></label>'; };
-      return '<section class="panel"><form data-f="rules" class="stackv" style="max-width:40rem">' + (V.mores ? '<p class="note">Human Resource and Financier rules take effect once this app replaces the Mores App. Set them before that day.</p>' : '') + (a.hr === 'admin' ? '<h2>Human Resource</h2><div class="fgrid">' + f('leaveQuota', 'Leave days per year', r.leaveQuota, 'Unless a person has their own number', 'inputmode="numeric"') + f('medicalQuota', 'Medical allowance per year', money(r.medicalQuota), 'In rupiah', 'inputmode="numeric" data-money') + '</div><label class="f"><span>Public holidays and joint leave</span><textarea id="r-holidays" name="holidays" placeholder="2027-01-01">' + esc(r.holidays.join('\n')) + '</textarea><small class="mute">One date per line, like 2027-01-01. These days are not counted as leave.</small></label>' : '') +
-        (a.finance === 'admin' ? '<h2>The Financier</h2>' + f('oneBodUpTo', 'One BOD member is enough up to', money(r.oneBodUpTo), 'In rupiah. Above this, two BOD members sign.', 'inputmode="numeric" data-money') : '') +
-        (a.settings === 'admin' ? '<h2>Email</h2><label class="check"><input type="checkbox" id="r-mail" name="emailNotices"' + (r.emailNotices ? ' checked' : '') + '> Email approvers and requesters when something changes</label>' + (LIVE ? '' : '<p class="mute small">The demo never sends email.</p>') : '') + '<p class="err"></p><div><button class="btn main">Save rules</button></div></form></section>';
+      return '<section class="panel"><form data-f="rules" class="stackv" style="max-width:40rem">' + (V.mores ? '<p class="note">Aturan Human Resource dan Financier berlaku setelah aplikasi ini menggantikan Mores App. Atur sebelum hari itu.</p>' : '') + (a.hr === 'admin' ? '<h2>Human Resource</h2><div class="fgrid">' + f('leaveQuota', 'Hak cuti per tahun', r.leaveQuota, 'Dalam hari, kecuali seseorang punya angka sendiri', 'inputmode="numeric"') + f('medicalQuota', 'Plafon medical per tahun', money(r.medicalQuota), 'Dalam rupiah', 'inputmode="numeric" data-money') + '</div><label class="f"><span>Hari libur dan cuti bersama</span><textarea id="r-holidays" name="holidays" placeholder="2027-01-01">' + esc(r.holidays.join('\n')) + '</textarea><small class="mute">Satu tanggal per baris, seperti 2027-01-01. Hari ini tidak dihitung sebagai cuti.</small></label>' : '') +
+        (a.finance === 'admin' ? '<h2>The Financier</h2>' + f('oneBodUpTo', 'Cukup satu BOD sampai', money(r.oneBodUpTo), 'Dalam rupiah. Di atas ini, dua BOD menandatangani.', 'inputmode="numeric" data-money') : '') +
+        (a.settings === 'admin' ? '<h2>Email</h2><label class="check"><input type="checkbox" id="r-mail" name="emailNotices"' + (r.emailNotices ? ' checked' : '') + '> Kirim email ke penyetuju dan pengaju saat ada perubahan</label>' + (LIVE ? '' : '<p class="mute small">Demo ini tidak pernah mengirim email.</p>') : '') + '<p class="err"></p><div><button class="btn main">Simpan aturan</button></div></form></section>';
     },
-    'settings/log': function () { return V.audit ? '<section class="panel"><div class="row"><h2>Activity log</h2></div>' + table(['When', 'Who', 'What', 'Detail'], V.audit.map(function (a) { return { c: [when(a.at), esc(person(a.by).name), esc(a.action) + (a.target ? ' <span class="mute">' + esc(a.target) + '</span>' : ''), esc(a.detail)] }; }), 'Nothing yet.') + '</section>' : hidden(); }
+    'settings/log': function () {
+      var W = { Submitted: 'Mengajukan', Approved: 'Menyetujui', Rejected: 'Menolak', Cancelled: 'Membatalkan', 'Marked paid': 'Menandai sudah dibayar', 'Edited project': 'Mengubah project', 'Added project': 'Menambah project', 'Proposed project': 'Mengusulkan project', 'Saved invoice': 'Menyimpan invoice', 'Added person': 'Menambah orang', 'Edited person': 'Mengubah orang', 'Changed teams': 'Mengubah tim', 'Added people from Mores': 'Menambah orang dari Mores', 'Changed rules': 'Mengubah aturan', 'Filed trip costs': 'Mengirim biaya trip', 'Settled trip': 'Menyelesaikan trip', 'Returned trip costs': 'Mengembalikan biaya trip', 'Prepared payroll': 'Menyiapkan payroll', 'Sent payroll for approval': 'Mengirim payroll untuk disetujui', 'Approved payroll': 'Menyetujui payroll', 'Returned payroll': 'Mengembalikan payroll', 'Paid payroll': 'Membayar payroll', 'Edited asset': 'Mengubah aset', 'Added asset': 'Menambah aset', 'Left the Mores App': 'Lepas dari Mores App' };
+      return V.audit ? '<section class="panel"><div class="row"><h2>Log aktivitas</h2></div>' + table(['Waktu', 'Siapa', 'Tindakan', 'Rincian'], V.audit.map(function (a) { return { c: [when(a.at), esc(person(a.by).name), esc(W[a.action] || a.action) + (a.target ? ' <span class="mute">' + esc(a.target) + '</span>' : ''), esc(a.detail)] }; }), 'Belum ada.') + '</section>' : hidden();
+    }
   };
+  /** Everyone on one screen: a small card each, with only the roles above User. */
+  function roleList() {
+    var q = S.pq.trim().toLowerCase(), short = { hr: 'HR', finance: 'Finance', project: 'Project', report: 'Report', settings: 'Pengaturan', payroll: 'Payroll' }, l = V.people.filter(function (u) { return (!q || (u.name + ' ' + u.id).toLowerCase().indexOf(q) >= 0) && (!S.pt || u.team === S.pt); });
+    return l.length ? '<div class="folk">' + l.map(function (u) {
+      var tags = (u.bod ? '<span class="tag">BOD</span>' : '') + V.lists.items.filter(function (m) { return (u.access[m] || 'user') !== 'user'; }).map(function (m) { return '<span class="tag ' + u.access[m] + '">' + short[m] + ' ' + (u.access[m] === 'admin' ? 'Admin' : 'Approval') + '</span>'; }).join('');
+      return '<button type="button" data-a="user" data-v="' + esc(u.id) + '"' + (u.active ? '' : ' class="off"') + '>' + av(u) + '<span class="grow"><strong>' + esc(u.name) + '</strong><span class="small ' + (u.bod || u.level ? 'mute' : 'p-wait') + '">' + (u.bod ? 'Direksi' : esc(teamName(u.team).replace(/ Team$/, '')) + ', ' + esc(u.level || 'level belum diatur')) + (u.active ? '' : ', diblokir') + '</span>' + (tags ? '<span class="tags">' + tags + '</span>' : '') + '</span></button>';
+    }).join('') + '</div>' : empty('Tidak ada yang cocok.');
+  }
 
   // ---------- tasks and meetings ----------
   function taskCard(t, next) {
@@ -346,10 +384,30 @@
     return (run.length ? '<section class="panel"><div class="row between"><h2>Projects you manage</h2>' + btn('csvBud', 'Download CSV', 'sm', '', 'down') + '</div>' + budgetTable(run, '') + '<p class="small mute" style="margin-top:.75rem">Only approved budgets are counted. The lighter part of each bar is still waiting for approval.</p></section>' : '') +
       (rest.length || !run.length ? '<section class="panel"><div class="row"><h2>Projects you are on</h2></div>' + table(['Project', 'Project manager', 'Ends', 'Status'], rest.map(function (x) { return { a: 'project', v: x.id, c: ['<button type="button" class="link" data-a="project" data-v="' + esc(x.id) + '">' + esc(x.name) + '</button><div class="small mute">' + esc(x.id) + '</div>', esc(person(x.lead).name), day(x.end, 1), pill(x.status)] }; }), 'You are not on a project yet.') + (rest.length ? '<p class="small mute" style="margin-top:.75rem">The project manager and division lead can see the budget of these.</p>' : '') + '</section>' : '');
   }
+  function pageOf(p) { return p && p.kind === 'initiative' ? 'initiative' : 'project'; }
   function proj() { return V.projects.filter(function (p) { return p.id === S.project; })[0]; }
   function got(m) { return m.invoices.reduce(function (n, i) { return n + (i.status === 'Paid' ? i.amount : 0); }, 0); }
   function hidden() { return '<section class="panel">' + empty('This part is for the project manager, the division lead, finance and the BOD.') + '</section>'; }
-  function qPanel(mod, t) { return '<section class="panel"><div class="row"><h2>' + t + '</h2></div>' + reqTable(queue(mod), 'All caught up.', true) + '</section>'; }
+  /** Every budget item with what is left. Requests still waiting already hold their share. */
+  function itemTable(p) {
+    var m = p.money, L = m.items || m.budget; if (!m.items) return table(['Item', 'Category', '#Amount'], L.map(function (l) { return { c: [esc(l.item), esc(l.category), rp(l.amount)] }; }), 'No approved budget yet.');
+    var loose = m.spent + m.waiting - add(L, function (l) { return l.used + l.waiting; });
+    return table(['Item', '#Budget', 'Used', '#Remaining'], L.map(function (l) { return { c: [itemName(l), rp(l.amount), '<div class="use"><strong>' + Math.round(pct(l.used, l.amount)) + '%</strong>' + (l.waiting ? ' <span class="small mute">' + rps(l.waiting) + ' waiting</span>' : '') + bar(l.used, l.amount, l.waiting) + '</div>', left(l.left)] }; }), 'No approved budget yet.') + (L.length && loose > 0 ? '<p class="small mute" style="margin-top:.75rem">Another ' + rp(loose) + ' is charged to the whole budget, not to one item.</p>' : '');
+  }
+  function itemName(l) { return '<strong>' + esc(l.item) + '</strong><div class="small mute">' + esc(l.category) + (l.detail ? ', ' + esc(l.detail) : '') + '</div>'; }
+  function left(n) { return '<strong class="' + (n < 0 ? 'p-bad' : '') + '">' + (n < 0 ? 'Over by ' + rp(-n) : rp(n)) + '</strong>'; }
+  function kindFilter(l) {
+    var k = []; l.forEach(function (r) { var n = r.type === 'payroll' ? 'Payroll' : kindName(r); if (k.indexOf(n) < 0) k.push(n); }); if (k.indexOf(S.kind) < 0) S.kind = ''; if (k.length < 2) return '';
+    return '<div class="chips" role="group" aria-label="Type">' + [''].concat(k.sort()).map(function (n) { return '<button type="button" data-a="kind" data-v="' + esc(n) + '" aria-pressed="' + (S.kind === n) + '">' + esc(n || 'All types') + '</button>'; }).join('') + '</div>';
+  }
+  function ofKind(r) { return !S.kind || kindName(r) === S.kind; }
+  /** One waiting request. Money shows what its budget item has left, before and after. */
+  function askCard(r, mine) {
+    var it = r.items && r.items.filter(function (l) { return l.id === r.budgetLine; })[0], who = person(r.owner);
+    return '<article class="panel appr">' + av(who, 'lg') + '<div class="grow"><h2>' + esc(r.title) + '</h2><p class="mute">' + esc(who.name) + ', ' + esc(kindName(r)) + (r.type === 'leave' || r.type === 'trip' ? ', ' + span(r.start, r.end) : '') + ', sent ' + day(r.createdAt) + '</p>' +
+      (it ? '<div class="from"><span><span class="small mute">' + esc(r.projectName) + '</span><strong>' + esc(it.item) + '</strong></span><span><span class="small mute">Left on this item</span><strong>' + rp(it.left) + '</strong></span><span><span class="small mute">After this</span>' + left(it.left - r.amount) + '</span>' + bar(it.amount - it.left, it.amount, r.amount) + '</div>' : r.projectName && r.type !== 'project' ? '<p class="small mute">' + esc(r.projectName) + '</p>' : '') +
+      (mine ? '' : '<p class="small mute">With ' + esc(r.waitingFor.map(function (e) { return person(e).name; }).join(' or ') || 'nobody') + '</p>') + '</div><div class="ask"><b>' + size(r) + '</b>' + btn('req', mine ? 'Review and sign' : 'Open', mine ? 'main' : '', r.id) + '</div></article>';
+  }
   function allPanel(types) { return '<section class="panel">' + reqTable(V.requests.filter(function (r) { return types.indexOf(r.type) >= 0; }), 'Nothing here yet.', true) + '</section>'; }
   function metric(c, go, l, n, sub, extra) { var t = go ? 'button type="button" data-a="go" data-v="' + go + '"' : 'div'; return '<' + t + ' class="metric ' + c + '"><span class="lab">' + esc(l) + '</span><b>' + esc(n) + '</b><span class="sub">' + esc(sub) + '</span>' + extra + '</' + t.split(' ')[0] + '>'; }
   function head(t, sub, right) { return '<header class="head"><div><h1>' + esc(t) + '</h1>' + (sub ? '<p class="mute">' + esc(sub) + '</p>' : '') + '</div><div class="row">' + (right || '') + '</div></header>'; }
@@ -378,38 +436,46 @@
   }
 
   // ---------- shell ----------
-  function prefs() { var p = V.me.prefs || {}; return { theme: p.theme || 'dark', size: p.size || 'normal' }; }
+  function prefs() { var p = V.me.prefs || {}; return { theme: p.theme || 'light', size: p.size || 'normal' }; }
   function render() {
-    var p = prefs(), root = document.documentElement; root.dataset.theme = p.theme; root.dataset.size = p.size;
+    var p = prefs(), root = document.documentElement; root.dataset.theme = p.theme; root.dataset.size = p.size; wall();
     if (S.project && !proj()) S.project = '';
     var tabs = TABS[S.page] ? TABS[S.page]() : [];
     if (tabs.length && !tabs.some(function (t) { return t[0] === S.tab; })) S.tab = tabs[0][0];
-    var key = tabs.length ? S.page + '/' + S.tab : S.page, counts = { hr: queue('hr').length, finance: queue('finance').length + (V.payruns || []).filter(function (x) { return x.canDecide; }).length, project: queue('project').length };
-    var short = { dashboard: 'Home', hr: 'HR', finance: 'Finance', project: 'Project', report: 'Report', settings: 'Settings' };
-    var h = new Date().getHours(), pr = proj(), top = S.page === 'dashboard' ? head((h < 11 ? 'Good morning, ' : h < 18 ? 'Good afternoon, ' : 'Good evening, ') + V.me.name.split(' ')[0], place(V.me) + '. ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), btn('new', 'New request', 'main', '', 'plus')) : S.project && S.page === 'project' ? '<button type="button" class="btn sm" data-a="go" data-v="' + { project: 'project/list', initiative: 'project/initiatives', office: 'project/office' }[pr.kind] + '" style="margin-bottom:.875rem">' + icon('back') + { project: 'All projects', initiative: 'All initiatives', office: 'All office budgets' }[pr.kind] + '</button>' + head(pr.name, pr.client + ', ' + pr.id, pill(pr.status)) :
-      head(lab(S.page), { hr: V.mores ? 'Off days, medical, trips, payroll and people' : 'Off days, medical, trips, payslips, assets and people', finance: V.payruns ? 'Submissions, approvals, payments and payroll' : 'Submissions, approvals and payments', project: 'Client projects, initiatives, tasks and budgets', report: 'Your allowances, requests and projects', settings: '' }[S.page], S.page === 'project' ? addBtn() : '');
+    var key = tabs.length ? S.page + '/' + S.tab : S.page, counts = { approvals: queue().length + payWait().length }, all = menus();
+    if (all.indexOf(S.page) < 0) { S.page = 'dashboard'; S.tab = S.project = ''; return render(); }
+    if (!PAGE[key]) key = 'project/' + S.tab; // an open initiative uses the project pages
+    var short = { dashboard: 'Home', approvals: 'Approve', initiative: 'Initiative', hr: 'HR', finance: 'Finance', project: 'Project', report: 'Report', settings: 'Atur' };
+    var h = new Date().getHours(), pr = proj(), top = S.page === 'dashboard' ? head((h < 11 ? 'Good morning, ' : h < 18 ? 'Good afternoon, ' : 'Good evening, ') + V.me.name.split(' ')[0], place(V.me) + '. ' + new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), btn('new', 'New request', 'main', '', 'plus')) : S.project && pr ? '<button type="button" class="btn sm" data-a="go" data-v="' + { project: 'project/list', initiative: 'initiative/list', office: 'project/office' }[pr.kind] + '" style="margin-bottom:.875rem">' + icon('back') + { project: 'All projects', initiative: 'All initiatives', office: 'All office budgets' }[pr.kind] + '</button>' + head(pr.name, pr.client + ', ' + pr.id, pill(pr.status)) :
+      head(lab(S.page), { hr: V.mores ? 'Off days, medical, trips, payroll and people' : 'Off days, medical, trips, payslips, assets and people', finance: V.payruns ? 'Submissions, approvals, payments and payroll' : 'Submissions, approvals and payments', project: 'Client projects, tasks and budgets', approvals: 'Everything that waits for a signature', initiative: 'Mores Research and Mores Creative', report: 'Your allowances, requests and projects', settings: 'Berlaku untuk akun Anda' + (V.me.access.settings === 'admin' ? ' dan seluruh perusahaan' : '') }[S.page], S.page === 'project' || S.page === 'initiative' ? addBtn() : '');
     app.innerHTML = '<div class="shell"><nav class="side" aria-label="Main"><div class="brand"><img alt="" src="' + (p.theme === 'light' ? MARK_LIGHT : MARK) + '"><span>MORES<small>Ecosystem</small></span></div>' +
-      ['dashboard'].concat(V.lists.modules).map(function (m) { return '<button type="button" class="nav" data-a="go" data-v="' + m + '"' + (S.page === m ? ' aria-current="page"' : '') + '>' + icon(m) + '<span class="lg">' + (m === 'dashboard' ? 'Dashboard' : lab(m)) + '</span><span class="sh">' + short[m] + '</span>' + (counts[m] ? '<span class="count">' + counts[m] + '</span>' : '') + '</button>'; }).join('') +
+      all.map(function (m, i) { return '<button type="button" class="nav' + (i > 4 ? ' rest' : '') + '" data-a="go" data-v="' + m + '"' + (S.page === m ? ' aria-current="page"' : '') + '>' + icon(m) + '<span class="lg">' + (m === 'dashboard' ? 'Dashboard' : lab(m)) + '</span><span class="sh">' + short[m] + '</span>' + (counts[m] ? '<span class="count">' + counts[m] + '</span>' : '') + '</button>'; }).join('') + '<button type="button" class="nav more" data-a="more"' + (all.indexOf(S.page) > 4 ? ' aria-current="page"' : '') + '>' + icon('more') + '<span class="sh">More</span></button>' +
       '<div class="who"><div class="row" style="flex-wrap:nowrap">' + av({ name: V.me.name, team: V.me.team }) + '<span class="grow"><strong>' + esc(V.me.name) + '</strong><div class="small mute">' + esc(place(V.me)) + '</div></span></div>' + (LIVE ? '' : '<button type="button" class="nav" data-a="logout" style="margin-top:.5rem">' + icon('out') + 'Switch person</button>') + '</div></nav><main class="page">' + top +
       (V.mores && V.mores.problem ? '<p class="note warn" role="alert" style="margin-bottom:1rem">' + esc(V.mores.problem) + '</p>' : '') +
       (tabs.length > 1 ? '<div class="tabs">' + tabs.map(function (t) { return '<button type="button" data-a="tab" data-v="' + t[0] + '"' + (t[0] === S.tab ? ' aria-current="true"' : '') + '>' + esc(t[1]) + (t[2] ? ' <span class="count">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div>' : '') + PAGE[key]() +
       (LIVE ? '' : '<p class="small mute" style="margin-top:1.5rem">Demo with invented people and amounts. Changes stay in your browser. ' + (S.page === 'settings' || innerWidth < 821 ? '<button type="button" class="link" data-a="logout">Switch person</button>' : '') + '</p>') + '</main></div>';
     try { sessionStorage.setItem('mores-page', JSON.stringify([S.page, S.tab, S.project])); } catch (e) {}
   }
+  /** The wallpaper behind the glass. A picture is fetched once and kept while the page is open. */
+  var pic = '';
+  function wall() {
+    var b = V.background || { id: 'lagoon' }, root = document.documentElement; root.dataset.back = b.id;
+    if (b.id !== 'custom' || pic === b.file) return; pic = b.file;
+    call('wallpaper').then(function (r) { if (r.ok && r.id === pic && /^[A-Za-z0-9+\/=]+$/.test(r.data)) root.style.setProperty('--picture', 'url(data:image/' + (r.data[0] === '/' ? 'jpeg' : 'png') + ';base64,' + r.data + ')'); }).catch(function () { pic = ''; });
+  }
   function addBtn() {
-    var k = { list: 'project', initiatives: 'initiative', office: 'office' }[S.tab] || V.me.can.adds[0]; if (V.me.can.adds.indexOf(k) < 0) return '';
+    var k = S.page === 'initiative' ? 'initiative' : S.tab === 'office' ? 'office' : 'project'; if (V.me.can.adds.indexOf(k) < 0) return '';
     return btn('editProject', { project: V.mores ? 'Set up project' : 'Propose project', initiative: 'Propose initiative', office: 'Propose office budget' }[k], 'main', 'kind:' + k, 'plus');
   }
   function go(v) {
-    if (v === 'queue') v = ['hr', 'finance', 'project'].filter(function (m) { return queue(m).length; }).concat('hr')[0] + '/queue';
-    var a = v.split('/'); if (!(a[0] === 'project' && ['overview', 'about', 'budget', 'spending', 'billing'].indexOf(a[1]) >= 0)) S.project = '';
+    var a = v.split('/'); if (['project', 'initiative'].indexOf(a[0]) >= 0 && S.project && ['overview', 'about', 'budget', 'spending', 'billing'].indexOf(a[1]) >= 0) a[0] = pageOf(proj()); else S.project = '';
     S.page = a[0]; S.tab = a[1] || ''; render(); scrollTo(0, 0);
   }
 
   // ---------- login ----------
-  function poster(h) { return '<div class="login"><div class="poster"><img alt="" src="' + MARK + '"><h1>MORES Ecosystem</h1><p>Off days, claims, submissions and projects in one place.</p></div><div class="enter">' + h + '</div></div>'; }
+  function poster(h) { return '<div class="login"><div class="poster"><img alt="" src="' + MARK_LIGHT + '"><h1>MORES Ecosystem</h1><p>Off days, claims, submissions and projects in one place.</p></div><div class="enter">' + h + '</div></div>'; }
   function login() {
-    V = null; document.documentElement.dataset.theme = 'dark'; document.documentElement.dataset.size = 'normal';
+    V = null; document.documentElement.dataset.theme = 'light'; document.documentElement.dataset.size = 'normal'; document.documentElement.dataset.back = 'lagoon';
     var P = Mock.people(), at = function (k) { return P.filter(function (p) { return p.id === k + '@demo.example'; })[0]; }, line = function (k, d) { var p = at(k); return p && p.active ? '<button type="button" class="line" data-a="enter" data-v="' + esc(p.id) + '"><span class="av a' + ['consultant', 'research', 'creative', 'ae', 'hq'].indexOf(p.team) + '">' + esc(initials(p.name)) + '</span><span class="grow"><strong>' + esc(p.name) + '</strong><span class="small mute">' + d + '</span></span></button>' : ''; };
     app.innerHTML = poster('<h2 style="font-size:1.375rem">Who are you today?</h2><p class="mute" style="margin:.25rem 0 1.25rem">The live app signs you in with your company Google account. This demo lets you step in at any level.</p>' +
       '<div class="half">' + [['Admin and BOD', [['dimas', 'Admin, reviews every transaction'], ['raka', 'BOD, signs money and leave'], ['galih', 'BOD, the second signature']]], ['Approval', [['bima', 'Finance manager'], ['sekar', 'HR manager, prepares payroll'], ['ratna', 'Project approver, consultant G3']]], ['HQ Team', [['putri', 'Officer'], ['andi', 'Specialist / SPV']]], ['Consultant Team', [['laras', 'G2, project manager'], ['tiara', 'G1, project manager']]], ['AE / Marcom Team', [['wulan', 'Senior AE'], ['reza', 'Junior AE']]], ['Research Team', [['yoga', 'Program Director'], ['nadine', 'Research Officer']]], ['Creative Team', [['citra', 'Head of Creative'], ['arga', 'Creative Specialist'], ['intan', 'Junior Creative']]]].map(function (g) { return '<div><h3>' + g[0] + '</h3>' + g[1].map(function (x) { return line(x[0], x[1]); }).join('') + '</div>'; }).join('') + '</div>' +
@@ -445,27 +511,47 @@
   // ---------- dialogs ----------
   function money(n) { return n === '' || n == null ? '' : Number(n).toLocaleString('id-ID'); }
   function digits(s) { return String(s).replace(/\D/g, ''); }
-  function show(h) { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); }
+  function show(h, cls) { dlg.className = cls || ''; dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); }
   function field(f) {
     var a = ' id="d-' + f.k + '" name="' + f.k + '"' + (f.need ? ' required' : '');
-    var i = f.t === 'select' ? '<select' + a + '>' + opt(f.o, f.v) + '</select>' : f.t === 'area' ? '<textarea' + a + ' maxlength="500">' + esc(f.v) + '</textarea>' : '<input' + a + ' type="' + (f.t === 'money' ? 'text' : f.t || 'text') + '"' + (f.t === 'money' ? ' inputmode="numeric" data-money' : '') + ' value="' + esc(f.t === 'money' ? money(f.v) : f.v) + '" placeholder="' + esc(f.p || '') + '"' + (f.x || '') + '>';
+    if (f.t === 'file') return '<div class="f' + (f.half ? '' : ' wide') + '"><span>' + f.l + '</span><label class="drop">' + icon('file') + '<span class="grow"><strong data-name>' + (f.p || 'Choose a file') + '</strong><small class="mute">' + (f.h || 'One file: PDF, JPG, PNG, Excel or Word, up to 5 MB') + '</small></span><input type="file" id="d-' + f.k + '" name="' + f.k + '" accept="' + (f.a || '.pdf,.jpg,.jpeg,.png,.xlsx,.docx') + '"></label></div>';
+    var i = f.t === 'select' ? '<select' + a + '>' + (f.g ? f.g : opt(f.o, f.v)) + '</select>' : f.t === 'area' ? '<textarea' + a + ' maxlength="500">' + esc(f.v) + '</textarea>' : '<input' + a + ' type="' + (f.t === 'money' ? 'text' : f.t || 'text') + '"' + (f.t === 'money' ? ' inputmode="numeric" data-money' : '') + ' value="' + esc(f.t === 'money' ? money(f.v) : f.v) + '" placeholder="' + esc(f.p || '') + '"' + (f.x || '') + '>';
     return '<label class="f ' + (f.wide ? 'wide' : '') + '"><span>' + f.l + '</span>' + i + (f.h ? '<small class="mute">' + f.h + '</small>' : '') + '</label>';
   }
-  function form(title, fields, label, submit, extra) {
-    show('<form method="dialog"><h2>' + esc(title) + '</h2><div class="fgrid">' + fields.map(field).join('') + '</div>' + (extra || '') + '<p class="err" role="alert"></p><div class="row" style="justify-content:flex-end">' + btn('close', 'Cancel') + '<button class="btn main">' + esc(label) + '</button></div></form>');
-    dlg.onsave = function (el) { var d = {}; fields.forEach(function (f) { var v = el.elements[f.k].value; d[f.k] = f.t === 'money' ? digits(v) : v; }); return submit(d, el); };
+  /** Reads one chosen file. Big photos are made smaller first, so a phone picture of a receipt fits. */
+  function takeFile(input, max) {
+    var f = input.files[0]; if (!f) return Promise.resolve(null);
+    var pic = /^image\/(jpeg|png)$/.test(f.type) && (max || f.size > 1.5e6);
+    if (!pic && f.size > 5 * 1024 * 1024) return Promise.reject(new Error(f.name + ' is bigger than 5 MB. Make it smaller and try again.'));
+    return (pic ? shrink(f, max || 2200) : Promise.resolve(f)).then(function (b) {
+      return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok({ name: pic ? f.name.replace(/\.\w+$/, '') + '.jpg' : f.name, data: String(r.result).split(',')[1] || '' }); }; r.onerror = function () { no(new Error('That file could not be read.')); }; r.readAsDataURL(b); });
+    });
+  }
+  function shrink(f, max) {
+    return new Promise(function (ok, no) {
+      var u = URL.createObjectURL(f), m = new Image();
+      m.onload = function () { var k = Math.min(1, max / Math.max(m.width, m.height)), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = Math.round(m.width * k); c.height = Math.round(m.height * k); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(m, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(function (b) { b ? ok(b) : no(new Error('That picture could not be read.')); }, 'image/jpeg', .82); };
+      m.onerror = function () { URL.revokeObjectURL(u); no(new Error('That picture could not be read. Save it as JPG or PNG.')); }; m.src = u;
+    });
+  }
+  function form(title, fields, label, submit, extra, cls) {
+    show('<form method="dialog"><h2>' + esc(title) + '</h2><div class="fgrid">' + fields.map(field).join('') + '</div>' + (extra || '') + '<p class="err" role="alert"></p><div class="row" style="justify-content:flex-end">' + btn('close', cls === 'id' ? 'Batal' : 'Cancel') + '<button class="btn main">' + esc(label) + '</button></div></form>', cls);
+    dlg.onsave = async function (el) { var d = {}; for (var i = 0; i < fields.length; i++) { var f = fields[i], e = el.elements[f.k]; d[f.k] = f.t === 'file' ? await takeFile(e) : f.t === 'money' ? digits(e.value) : e.value; } return submit(d, el); };
   }
   var F = {
     leave: function () {
       form('Request off days', [{ k: 'category', l: 'Type', t: 'select', o: V.lists.leave, wide: 1, h: 'Only annual leave uses your allowance.' }, { k: 'start', l: 'First day', t: 'date', need: 1 }, { k: 'end', l: 'Last day', t: 'date', need: 1 }, { k: 'note', l: 'Note for your approvers (optional)', t: 'area', wide: 1 }], 'Send request', function (d) { return save('submitLeave', d, 'Off days sent for approval.'); }, '<p class="note" id="sum">' + V.me.leave.left + ' days of annual leave left.</p>');
     },
-    medical: function () { form('Medical claim', [{ k: 'category', l: 'Category', t: 'select', o: V.lists.medical }, { k: 'start', l: 'Receipt date', t: 'date', need: 1, v: V.today, x: ' max="' + V.today + '"' }, { k: 'amount', l: 'Amount (Rp)', t: 'money', need: 1, wide: 1, h: rp(V.me.medical.left) + ' left this year' }, { k: 'link', l: 'Receipt link', t: 'url', need: 1, wide: 1, p: 'https://drive.google.com/...', h: 'Upload the receipt to your Drive, share it with HR and finance, and paste the link.' }, { k: 'note', l: 'Note, seen by HR only (optional)', t: 'area', wide: 1 }], 'Send claim', function (d) { return save('submitMedical', d, 'Claim sent to HR.'); }); },
-    finance: function (pid) { form('Finance submission', [{ k: 'title', l: 'What it is for', need: 1, wide: 1, x: ' maxlength="120"' }, { k: 'category', l: 'Type', t: 'select', o: V.lists.finance }, { k: 'start', l: 'Needed by', t: 'date', need: 1, v: V.today }, { k: 'amount', l: 'Amount (Rp)', t: 'money', need: 1 }, { k: 'projectId', l: 'Project', t: 'select', v: pid, o: myProjects('Office, no project') }, { k: 'link', l: 'Invoice or document link (optional)', t: 'url', wide: 1, p: 'https://' }, { k: 'note', l: 'Note (optional)', t: 'area', wide: 1 }], 'Send for approval', function (d) { return save('submitFinance', d, 'Submission sent to finance.'); }, '<p class="small mute">Finance signs first, then one BOD member. Above ' + rp(V.rules.oneBodUpTo) + ', two BOD members.</p>'); },
+    medical: function () { form('Medical claim', [{ k: 'category', l: 'Category', t: 'select', o: V.lists.medical }, { k: 'start', l: 'Receipt date', t: 'date', need: 1, v: V.today, x: ' max="' + V.today + '"' }, { k: 'amount', l: 'Amount (Rp)', t: 'money', need: 1, wide: 1, h: rp(V.me.medical.left) + ' left this year' }, { k: 'file', l: 'Receipt', t: 'file' }, { k: 'note', l: 'Note, seen by HR only (optional)', t: 'area', wide: 1 }], 'Send claim', function (d) { return save('submitMedical', d, 'Claim sent to HR.'); }); },
+    finance: function (pid) {
+      form('Fund request or reimbursement', [{ k: 'title', l: 'What it is for', need: 1, wide: 1, x: ' maxlength="120"' }, { k: 'category', l: 'Type', t: 'select', o: V.lists.finance }, { k: 'start', l: 'Needed by', t: 'date', need: 1, v: V.today }].concat(payFrom(pid), [{ k: 'amount', l: 'Amount (Rp)', t: 'money', need: 1 }, { k: 'file', l: 'Receipt or invoice', t: 'file', half: 1, h: 'One file, up to 5 MB' }, { k: 'note', l: 'Note (optional)', t: 'area', wide: 1 }]), 'Send for approval', function (d) { return save('submitFinance', d, 'Submission sent to finance.'); }, '<p class="note small" id="room"></p><p class="small mute">Finance signs first, then one BOD member. Above ' + rp(V.rules.oneBodUpTo) + ', two BOD members.</p>');
+      room();
+    },
     editProject: function (id) {
       id = String(id || ''); var kind = id.indexOf('kind:') === 0 ? id.slice(5) : 'project', code = id.indexOf('new:') === 0 ? id.slice(4) : ''; if (/^(kind|new):/.test(id)) id = '';
       var p = V.projects.filter(function (x) { return x.id === id; })[0]; if (p) kind = p.kind;
       var pick = V.mores && !id && kind === 'project' ? (V.mores.projects || []) : null; if (pick && !pick.length) return toast('Every open Mores project is already set up.');
-      var word = { project: 'project', initiative: 'initiative', office: 'office budget' }[kind], fixed = V.mores && kind === 'project' ? ' readonly' : '', act = V.people.filter(function (u) { return u.status !== 'Inactive'; }), div = V.teams.filter(function (t) { return kind === 'project' || t.adds.indexOf(kind) >= 0; });
+      var word = { project: 'project', initiative: 'initiative', office: 'office budget' }[kind], fixed = V.mores && kind === 'project' ? ' readonly' : '', act = V.people.filter(function (u) { return u.status !== 'Inactive' && (kind !== 'initiative' || V.lists.initiativeTeams.indexOf(u.team) >= 0 || (p && (p.lead === u.id || p.members.indexOf(u.id) >= 0))); }), div = V.teams.filter(function (t) { return kind === 'project' || t.adds.indexOf(kind) >= 0; });
       p = p || { name: '', client: '', goal: '', status: 'Planning', division: div.some(function (t) { return t.id === V.me.team; }) ? V.me.team : (div[0] || {}).id, lead: V.me.id, members: [], start: V.today, end: '', progress: 0, money: { value: '' } };
       var F1 = pick ? [{ k: 'code', l: 'Mores project', t: 'select', wide: 1, v: code, o: pick.map(function (x) { return { v: x.id, t: x.id + ', ' + x.name + ' (' + x.client + ')' }; }), h: 'Missing? Register it in the Mores App first.' }] : [{ k: 'name', l: 'Name', need: 1, wide: kind !== 'project' || !!fixed, v: p.name, x: fixed }].concat(kind === 'project' ? [{ k: 'client', l: 'Client', need: 1, v: p.client, x: fixed }] : []);
       F1 = F1.concat([{ k: 'division', l: 'Division', t: 'select', v: p.division, o: div.map(function (t) { return { v: t.id, t: t.name }; }) }, { k: 'lead', l: 'Project manager', t: 'select', v: p.lead, h: 'Only this person can set the budget.', o: act.map(function (u) { return { v: u.id, t: u.name + ', ' + place(u) }; }) }, { k: 'start', l: 'Start', t: 'date', need: 1, v: p.start }, { k: 'end', l: 'End', t: 'date', need: 1, v: p.end }], id || pick ? [{ k: 'status', l: 'Status', t: 'select', o: V.lists.project, v: p.status }, { k: 'progress', l: 'Progress (%)', t: 'number', v: p.progress, x: ' min="0" max="100"' }] : [], kind === 'project' ? [{ k: 'value', l: 'Contract value (Rp)', t: 'money', wide: 1, v: p.money ? p.money.value : 0 }] : [], [{ k: 'goal', l: kind === 'initiative' ? 'What it should achieve' : 'Goal (optional)', t: 'area', wide: 1, v: p.goal }]);
@@ -485,21 +571,21 @@
       var m = proj().money, i = m.invoices.filter(function (x) { return x.id === id; })[0] || { label: '', amount: '', due: '', status: 'Planned' }, fin = V.me.access.finance !== 'user';
       form(id ? 'Edit invoice' : 'Add invoice', [{ k: 'label', l: 'Invoice name', need: 1, wide: 1, v: i.label, p: 'Term 1: kickoff' }, { k: 'amount', l: 'Amount (Rp)', t: 'money', need: 1, v: i.amount }, { k: 'due', l: 'Due', t: 'date', need: 1, v: i.due }, { k: 'status', l: 'Status', t: 'select', wide: 1, v: i.status, o: V.lists.invoice.filter(function (s) { return fin || s !== 'Paid' || i.status === 'Paid'; }), h: fin ? '' : 'Finance marks it paid once the money arrives.' }], 'Save invoice', function (d) { d.id = id || ''; d.projectId = S.project; return save('saveInvoice', d, 'Invoice saved.'); });
     },
-    user: function (id) {
+    user: function (id) { // Settings speaks Indonesian
       var u = V.people.filter(function (x) { return x.id === id; })[0] || { id: '', name: '', title: '', team: V.teams[0].id, active: true, access: {}, leaveQuota: '', medicalQuota: '', level: '', bod: false }, R = V.lists.roles.map(function (r) { return { v: r, t: roleName(r) }; });
-      form(id ? 'Edit person' : 'Add person', [{ k: 'id', l: 'Company email', t: 'email', need: 1, wide: 1, v: u.id, x: id ? ' readonly' : '' }, { k: 'name', l: 'Name', need: 1, v: u.name }, { k: 'title', l: 'Job title', v: u.title }, { k: 'team', l: 'Team', t: 'select', v: u.team, o: V.teams.map(function (t) { return { v: t.id, t: t.name }; }) }, { k: 'level', l: 'Level', t: 'select', v: u.level, o: levelOpts(u.team), h: 'Decides who signs their leave.' }, { k: 'bod', l: 'Board (BOD)', t: 'select', v: u.bod ? 'yes' : 'no', o: [{ v: 'no', t: 'No' }, { v: 'yes', t: 'Yes, signs as BOD' }], h: 'BOD members need no level.' }, { k: 'active', l: 'Access', t: 'select', wide: 1, v: u.active ? 'yes' : 'no', o: [{ v: 'yes', t: 'Can sign in' }, { v: 'no', t: 'Blocked' }] }, { k: 'leaveQuota', l: 'Own leave days', t: 'number', v: u.leaveQuota, p: String(V.rules.leaveQuota), x: ' min="0"' }, { k: 'medicalQuota', l: 'Own medical allowance', t: 'money', v: u.medicalQuota, p: money(V.rules.medicalQuota) }].concat(V.lists.items.map(function (m) { return { k: 'a_' + m, l: lab(m), t: 'select', v: u.access[m] || 'user', o: R }; })), 'Save person', function (d) {
-        d.isNew = !id; d.active = d.active === 'yes'; d.bod = d.bod === 'yes'; d.access = {}; V.lists.items.forEach(function (m) { d.access[m] = d['a_' + m]; }); return save('saveUser', d, 'Saved.');
-      });
+      form(id ? 'Ubah ' + u.name : 'Tambah orang', [{ k: 'id', l: 'Email perusahaan', t: 'email', need: 1, wide: 1, v: u.id, x: id ? ' readonly' : '' }, { k: 'name', l: 'Nama', need: 1, v: u.name }, { k: 'title', l: 'Jabatan', v: u.title }, { k: 'active', l: 'Akses', t: 'select', v: u.active ? 'yes' : 'no', o: [{ v: 'yes', t: 'Bisa masuk' }, { v: 'no', t: 'Diblokir' }] }, { k: 'team', l: 'Tim', t: 'select', v: u.team, o: V.teams.map(function (t) { return { v: t.id, t: t.name }; }) }, { k: 'level', l: 'Level', t: 'select', v: u.level, o: levelOpts(u.team) }, { k: 'bod', l: 'Direksi (BOD)', t: 'select', v: u.bod ? 'yes' : 'no', o: [{ v: 'no', t: 'Bukan' }, { v: 'yes', t: 'Ya, tanda tangan sebagai BOD' }] }].concat(V.lists.items.map(function (m) { return { k: 'a_' + m, l: 'Peran ' + lab(m), t: 'select', v: u.access[m] || 'user', o: R }; }), [{ k: 'leaveQuota', l: 'Hak cuti sendiri (hari)', t: 'number', v: u.leaveQuota, p: String(V.rules.leaveQuota), x: ' min="0"' }, { k: 'medicalQuota', l: 'Plafon medical sendiri (Rp)', t: 'money', v: u.medicalQuota, p: money(V.rules.medicalQuota) }]), 'Simpan', function (d) {
+        d.isNew = !id; d.active = d.active === 'yes'; d.bod = d.bod === 'yes'; d.access = {}; V.lists.items.forEach(function (m) { d.access[m] = d['a_' + m]; }); return save('saveUser', d, 'Tersimpan.');
+      }, '<p class="small mute">Level menentukan siapa yang menandatangani cutinya. BOD tidak perlu level.</p>', 'id');
     },
     trip: function () {
       S.cats = V.lists.trip;
-      form('Plan a trip', [{ k: 'title', l: 'Where and why', need: 1, wide: 1, p: 'Makassar, client workshop', x: ' maxlength="120"' }, { k: 'start', l: 'First day', t: 'date', need: 1, x: ' min="' + V.today + '"' }, { k: 'end', l: 'Last day', t: 'date', need: 1, x: ' min="' + V.today + '"' }, { k: 'projectId', l: 'Project', t: 'select', o: myProjects('Not for a project') }, { k: 'category', l: 'Money', t: 'select', o: V.lists.tripPay }], 'Send for approval', function (d, el) { d.lines = grab(el); d.note = el.elements.note.value; return save('submitTrip', d, 'Trip sent to HR.'); },
-        '<h3>Estimated costs</h3><div id="lines" class="stackv">' + V.lists.trip.slice(0, 3).map(function (c) { return bline({ category: c, item: '', amount: '' }); }).join('') + '</div><div class="row between">' + btn('addLine', 'Add line', 'sm', '', 'plus') + '<strong id="btotal"></strong></div>' + field({ k: 'note', l: 'Note (optional)', t: 'area' }));
+      form('Plan a trip', [{ k: 'title', l: 'Where and why', need: 1, wide: 1, p: 'Makassar, client workshop', x: ' maxlength="120"' }, { k: 'start', l: 'First day', t: 'date', need: 1, x: ' min="' + V.today + '"' }, { k: 'end', l: 'Last day', t: 'date', need: 1, x: ' min="' + V.today + '"' }, { k: 'category', l: 'Money', t: 'select', wide: 1, o: V.lists.tripPay }].concat(payFrom('', 'No project, company cost')), 'Send for approval', function (d, el) { d.lines = grab(el); d.note = el.elements.note.value; return save('submitTrip', d, 'Trip sent to HR.'); },
+        '<h3>Estimated costs</h3><div id="lines" class="stackv">' + V.lists.trip.slice(0, 3).map(function (c) { return bline({ category: c, item: '', amount: '' }); }).join('') + '</div><div class="row between">' + btn('addLine', 'Add line', 'sm', '', 'plus') + '<strong id="btotal"></strong></div><p class="note small" id="room"></p>' + field({ k: 'note', l: 'Note (optional)', t: 'area' }));
       total();
     },
     tripCosts: function (id) {
       var r = V.requests.filter(function (x) { return x.id === id; })[0]; S.cats = V.lists.trip;
-      form('Real costs', [{ k: 'link', l: 'Receipts link', t: 'url', need: 1, wide: 1, p: 'https://drive.google.com/...', h: 'Put all receipts in one Drive folder, share it with finance, and paste the link.', v: r.settle ? r.settle.link : '' }], 'Send to finance', function (d, el) { d.id = id; d.lines = grab(el); return save('fileTripCosts', d, 'Costs sent to finance.'); },
+      form('Real costs', [{ k: 'file', l: 'All receipts in one file', t: 'file' }], 'Send to finance', function (d, el) { d.id = id; d.lines = grab(el); return save('fileTripCosts', d, 'Costs sent to finance.'); },
         '<p class="mute">' + esc(r.title) + '. The estimate was ' + rp(r.amount) + (r.status === 'Paid' ? ', paid in advance' : '') + '.</p>' + (r.settle && r.settle.note ? '<p class="note warn">Finance: ' + esc(r.settle.note) + '</p>' : '') + '<div id="lines" class="stackv">' + (r.settle || r).lines.map(bline).join('') + '</div><div class="row between">' + btn('addLine', 'Add line', 'sm', '', 'plus') + '<strong id="btotal"></strong></div>');
       total();
     },
@@ -524,12 +610,28 @@
         ticks('Invite', 'invited', folk().filter(function (u) { return u.v !== V.me.id; }), m.invited));
     }
   };
+  /** Where the money comes from: a project, an initiative or the office, then one item of its budget. */
+  function payFrom(pid, none) {
+    var C = V.charge, kindOf = function (k) { return C.filter(function (c) { return c.kind === k; }); }, ready = function (k) { return kindOf(k).filter(function (c) { return c.items.length; })[0]; }, first = V.me.team === 'hq' ? 'office' : runsInitiatives() ? 'initiative' : 'project';
+    var sel = pid || (none ? '' : (ready(first) || ready('project') || ready('initiative') || ready('office') || C[0] || {}).id || '');
+    var g = (none ? opt([{ v: '', t: none }], sel) : C.length ? '' : opt([{ v: '', t: 'No budget is open to you yet' }], '')) + [['project', 'Projects'], ['initiative', 'Initiatives'], ['office', 'Office']].map(function (k) { var l = kindOf(k[0]); return l.length ? '<optgroup label="' + k[1] + '">' + opt(l.map(function (c) { return { v: c.id, t: c.name + (c.items.length ? '' : ' (no budget yet)') }; }), sel) + '</optgroup>' : ''; }).join('');
+    return [{ k: 'projectId', l: 'Paid from', t: 'select', wide: 1, g: g }, { k: 'budgetLine', l: 'Budget item', t: 'select', wide: 1, g: itemOpts(sel) }];
+  }
+  function source(id) { return V.charge.filter(function (c) { return c.id === id; })[0]; }
+  function itemOpts(id) { var c = source(id); return !c ? opt([{ v: '', t: id ? 'Not available' : 'None' }]) : !c.items.length ? opt([{ v: '', t: 'No approved budget yet' }]) : c.items.map(function (l) { return '<option value="' + esc(l.id) + '">' + esc(l.item + (l.left == null ? '' : ', ' + rp(l.left) + ' left')) + '</option>'; }).join(''); }
+  /** Says what the chosen item has left once this request is taken off. */
+  function room() {
+    var box = $('#room'); if (!box) return; var c = source($('#d-projectId').value), l = c && c.items.filter(function (x) { return x.id === $('#d-budgetLine').value; })[0], n = 0;
+    if ($('#d-amount')) n = Number(digits($('#d-amount').value)); else dlg.querySelectorAll('.bl [data-money]').forEach(function (i) { n += Number(digits(i.value)); });
+    var over = l && l.left != null && n > l.left; box.classList.toggle('warn', !!over);
+    box.textContent = !c ? 'This is not taken from any budget.' : !l ? c.name + ' has no approved budget yet. Its project manager has to send one first.' : l.left == null ? 'This comes off "' + l.item + '". You will be told if there is not enough left.' : over ? 'Only ' + rp(l.left) + ' is left on this item, so this is ' + rp(n - l.left) + ' too much.' : rp(l.left) + ' left on this item' + (n ? ', ' + rp(l.left - n) + ' after this request.' : '.');
+  }
   function folk(p) { return V.people.filter(function (u) { return u.status !== 'Inactive' && (!p || p.lead === u.id || p.members.indexOf(u.id) >= 0); }).map(function (u) { return { v: u.id, t: u.name }; }); }
   function myProjects(none) { return [{ v: '', t: none }].concat(V.projects.filter(function (p) { return open_(p) && (p.mine || V.me.access.project !== 'user'); }).map(function (p) { return { v: p.id, t: p.name }; })); }
-  function levelOpts(id) { var t = V.teams.filter(function (x) { return x.id === id; })[0]; return [{ v: '', t: 'Not set' }].concat((t && t.levels) || []); }
+  function levelOpts(id) { var t = V.teams.filter(function (x) { return x.id === id; })[0]; return [{ v: '', t: 'Belum diatur' }].concat((t && t.levels) || []); }
   function ticks(label, name, list, on) { return '<div class="f"><span>' + label + '</span><div class="pickp">' + list.map(function (u) { return '<label class="check"><input type="checkbox" name="' + name + '" value="' + esc(u.v) + '"' + (on.indexOf(u.v) >= 0 ? ' checked' : '') + '> ' + esc(u.t) + '</label>'; }).join('') + '</div></div>'; }
   function ticked(el, name) { return [].map.call(el.querySelectorAll('[name=' + name + ']:checked'), function (c) { return c.value; }); }
-  function grab(el) { return [].map.call(el.querySelectorAll('.bl'), function (r) { return { category: $('select', r).value, item: $('[data-item]', r).value.trim(), amount: digits($('[data-money]', r).value), detail: r.dataset.detail || '' }; }).filter(function (l) { return l.item || l.amount; }); }
+  function grab(el) { return [].map.call(el.querySelectorAll('.bl'), function (r) { return { id: r.dataset.id || '', category: $('select', r).value, item: $('[data-item]', r).value.trim(), amount: digits($('[data-money]', r).value), detail: r.dataset.detail || '' }; }).filter(function (l) { return l.item || l.amount; }); }
   function payText(run) {
     var cols = [], proj = run.slips.some(function (x) { return x.projectId; });
     run.slips.forEach(function (x) { x.lines.forEach(function (l) { if (cols.indexOf(l.label) < 0) cols.push(l.label); }); });
@@ -563,17 +665,17 @@
     if (write) $('#d-minutes').removeAttribute('maxlength');
     dlg.onsave = write ? function (el) { return save('saveMinutes', { id: id, minutes: el.elements.minutes.value, present: ticked(el, 'present') }, 'Minutes saved.'); } : function (el) { return save('checkIn', { id: id, code: el.elements.code ? el.elements.code.value : '' }, 'You are checked in.'); };
   }
-  function bline(l) { return '<div class="bl"' + (l.detail ? ' data-detail="' + esc(l.detail) + '" title="' + esc(l.detail) + '"' : '') + '><select aria-label="Category">' + opt(S.cats, l.category) + '</select><input data-item aria-label="Item" placeholder="Item" maxlength="120" value="' + esc(l.item) + '"><input data-money aria-label="Amount" inputmode="numeric" placeholder="Rp" value="' + money(l.amount) + '"><button type="button" class="btn" style="padding:0" data-a="delLine" aria-label="Remove line">' + icon('x') + '</button></div>'; }
-  function total() { var n = 0; dlg.querySelectorAll('.bl [data-money]').forEach(function (i) { n += Number(digits(i.value)); }); if ($('#btotal')) $('#btotal').textContent = 'Total ' + rp(n); }
+  function bline(l) { return '<div class="bl"' + (l.id ? ' data-id="' + esc(l.id) + '"' : '') + (l.detail ? ' data-detail="' + esc(l.detail) + '" title="' + esc(l.detail) + '"' : '') + '><select aria-label="Category">' + opt(S.cats, l.category) + '</select><input data-item aria-label="Item" placeholder="Item" maxlength="120" value="' + esc(l.item) + '"><input data-money aria-label="Amount" inputmode="numeric" placeholder="Rp" value="' + money(l.amount) + '"><button type="button" class="btn" style="padding:0" data-a="delLine" aria-label="Remove line">' + icon('x') + '</button></div>'; }
+  function total() { var n = 0; dlg.querySelectorAll('.bl [data-money]').forEach(function (i) { n += Number(digits(i.value)); }); if ($('#btotal')) $('#btotal').textContent = 'Total ' + rp(n); room(); }
 
   function openReq(id) {
     var r = V.requests.filter(function (x) { return x.id === id; })[0]; if (!r) return;
     if (r.ext) return openMores(r);
-    var over = r.budgetLeft != null && r.amount > r.budgetLeft, sign = r.canDecide || r.canSettle;
-    var rows = [['From', esc(person(r.owner).name) + ', ' + esc(place(person(r.owner)))], r.type === 'leave' ? ['Dates', span(r.start, r.end) + ' (' + plural(r.days, 'working day') + ')'] : r.type === 'project' ? ['Dates', span(r.start, r.end)] : [r.type === 'trip' ? 'Estimate' : 'Amount', '<strong>' + rp(r.amount) + '</strong>'], r.type === 'medical' ? ['Receipt date', day(r.start, 1)] : r.type === 'finance' ? ['Needed by', day(r.start, 1)] : r.type === 'trip' ? ['Dates', span(r.start, r.end)] : null, [r.type === 'trip' ? 'Money' : r.type === 'project' ? 'Division' : 'Type', esc(r.category)], r.projectName ? ['Project', esc(r.projectName)] : null, r.link ? ['Document', '<a href="' + esc(r.link) + '" target="_blank" rel="noopener noreferrer" style="color:inherit">Open link</a>'] : null, r.note ? ['Note', esc(r.note)] : null].filter(Boolean);
-    show('<form method="dialog"><div class="row between"><div><h2>' + esc(r.title) + '</h2><span class="small mute">' + esc(r.id) + ', sent ' + when(r.createdAt) + '</span></div>' + pill(r.status) + '</div><dl>' + rows.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl>' +
-      (r.redacted ? '<p class="note small">Health details are visible to HR only.</p>' : '') + (over ? '<p class="note warn">This is more than the ' + rp(Math.max(0, r.budgetLeft)) + ' left in the project budget.</p>' : '') +
-      (r.lines && r.lines.length ? table(['Item', 'Category', '#Amount'], r.lines.map(function (l) { return { c: [esc(l.item) + (l.detail ? '<div class="small mute">' + esc(l.detail) + '</div>' : ''), esc(l.category), rp(l.amount)] }; }), '') : '') + settled(r) +
+    var sign = r.canDecide || r.canSettle;
+    var rows = [['From', esc(person(r.owner).name) + ', ' + esc(place(person(r.owner)))], r.type === 'leave' ? ['Dates', span(r.start, r.end) + ' (' + plural(r.days, 'working day') + ')'] : r.type === 'project' ? ['Dates', span(r.start, r.end)] : [r.type === 'trip' ? 'Estimate' : 'Amount', '<strong>' + rp(r.amount) + '</strong>'], r.type === 'medical' ? ['Receipt date', day(r.start, 1)] : r.type === 'finance' ? ['Needed by', day(r.start, 1)] : r.type === 'trip' ? ['Dates', span(r.start, r.end)] : null, [r.type === 'trip' ? 'Money' : r.type === 'project' ? 'Division' : 'Type', esc(r.category)], r.projectName ? [r.type === 'finance' || r.type === 'trip' ? 'Paid from' : 'Project', esc(r.projectName) + (r.budgetItem ? ', ' + esc(r.budgetItem) : '')] : null, r.file ? ['Document', docBtn(r.id, 'file', r.file)] : null, r.link ? ['Document', '<a href="' + esc(r.link) + '" target="_blank" rel="noopener noreferrer" style="color:inherit">Open link</a>'] : null, r.note ? ['Note', esc(r.note)] : null].filter(Boolean);
+    show('<form method="dialog"><div class="row between"><div><h2>' + esc(r.title) + '</h2><span class="small mute">' + esc(r.id) + ', sent ' + when(r.createdAt) + '</span></div>' + pill(r.status) + '</div><dl>' + rows.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl><div id="paper" hidden></div>' +
+      (r.redacted ? '<p class="note small">Health details are visible to HR only.</p>' : '') +
+      (r.type === 'budget' ? newBudget(r) : r.lines && r.lines.length ? table(['Item', 'Category', '#Amount'], r.lines.map(function (l) { return { c: [esc(l.item), esc(l.category), rp(l.amount)] }; }), '') : '') + balances(r) + settled(r) +
       '<div><h3 style="margin-bottom:.625rem">Approval</h3><ol class="steps">' + r.steps.map(function (s, i) {
         var d = r.decisions[i], n = stepName(s) + (r.steps.indexOf(s) !== i ? ', second signature' : '');
         return '<li>' + (d ? av(person(d.by), 'sm') : '<span class="av sm more" style="background:var(--raise);color:var(--mute)">' + (i + 1) + '</span>') + '<span><strong>' + n + '</strong> <span class="' + (d ? d.approved ? 'p-ok' : 'p-bad' : 'mute') + '">' + (d ? (d.approved ? 'Approved' : 'Rejected') + ' by ' + esc(person(d.by).name) + ', ' + when(d.at) : r.status !== 'Pending' ? 'Not reached' : i === r.step ? 'Waiting for ' + (r.waitingFor.map(function (w) { return esc(person(w).name); }).join(' or ') || 'nobody. Ask an admin to set an approver') : 'Next') + '</span>' + (d && d.note ? '<br>' + esc(d.note) : '') + (d && d.signed ? '<span class="ink" data-ink="' + i + '"></span>' : '') + '</span></li>';
@@ -581,6 +683,31 @@
       (sign ? field({ k: 'note', l: 'Note (needed to ' + (r.canSettle ? 'return it' : 'reject') + ')', t: 'area' }) + pad() : '') + '<p class="err" role="alert"></p><div class="row" style="justify-content:flex-end">' + btn('close', 'Close') + (r.canCancel ? btn('cancel', 'Cancel request', 'no', r.id) : '') + (r.canPay ? btn('paid', 'Mark paid', 'main', r.id) : '') + (r.canFileCosts ? btn('tripCosts', 'File real costs', 'main', r.id) : '') + (r.canSettle ? btn('settleNo', 'Return', 'no', r.id) + btn('settleYes', 'Sign and settle', 'main', r.id) : '') + (r.canDecide ? btn('reject', 'Reject', 'no', r.id) + btn('approve', 'Sign and approve', 'main', r.id) : '') + '</div></form>');
     dlg.onsave = null; inks(r.id);
   }
+
+  /** What every item of the budget has left, with the one this request takes from first. */
+  function balances(r) {
+    if (!r.items || !r.items.length || r.type === 'budget') return '';
+    var L = r.items.slice().sort(function (a, b) { return (b.id === r.budgetLine) - (a.id === r.budgetLine); });
+    return '<div><h3 style="margin-bottom:.375rem">Remaining budget, ' + esc(r.projectName) + '</h3>' + table(['Item', '#Budget', '#Left now', '#After this'], L.map(function (l) { var on = l.id === r.budgetLine; return { c: [(on ? '<span class="tag">This request</span>' : '') + itemName(l), rp(l.amount), left(l.left), on ? left(l.left - r.amount) : '<span class="mute">No change</span>'] }; }), '') + '</div>';
+  }
+  function newBudget(r) {
+    var old = r.items || [];
+    return table(['Item', '#New budget'].concat(old.length ? ['#Now', '#Charged so far'] : []), r.lines.map(function (l) { var o = old.filter(function (x) { return x.id === l.id; })[0]; return { c: [itemName(l), '<strong>' + rp(l.amount) + '</strong>'].concat(old.length ? [o ? rp(o.amount) : '<span class="mute">New</span>', o ? rp(o.used + o.waiting) : ''] : []) }; }), '') +
+      old.filter(function (o) { return !r.lines.some(function (l) { return l.id === o.id; }); }).map(function (o) { return '<p class="small mute">Removed: ' + esc(o.item) + ', ' + rp(o.amount) + '</p>'; }).join('');
+  }
+
+  // ---------- uploaded documents ----------
+  var paper = null;
+  function docBtn(id, part, f) { return '<button type="button" class="link doc" data-a="doc" data-v="' + esc(id + '|' + part) + '">' + icon('file') + '<span>' + esc(f.name) + '</span></button>'; }
+  function openDoc(v) {
+    var a = v.split('|'), box = $('#paper'); if (paper && paper.v === v && !box.hidden) { box.hidden = true; return; }
+    box.hidden = false; box.innerHTML = '<div class="row"><span class="spin"></span>Opening the document</div>';
+    call('file', { id: a[0], part: a[1] }).then(function (r) {
+      if (!box.isConnected) return; if (!r.ok) throw new Error(r.message); paper = { v: v, name: r.name, type: r.type, data: r.data };
+      var pic = /^image\/(jpeg|png)$/.test(r.type); box.innerHTML = (pic ? '<img alt="' + esc(r.name) + '" src="data:' + r.type + ';base64,' + r.data + '">' : '<p>' + esc(r.name) + ' opens in its own app.</p>') + btn('docSave', 'Download', 'sm', '', 'down');
+    }).catch(function (e) { if (box.isConnected) box.innerHTML = '<p class="p-bad">' + esc(e.message) + '</p>'; });
+  }
+  function saveDoc() { if (paper) hand(paper.name, bytes(paper.data), paper.type); }
 
   // ---------- signatures, drawn by hand ----------
   var stroke = '';
@@ -637,7 +764,7 @@
   function settled(r) {
     var x = r.settle; if (!x) return '';
     var d = x.amount - (r.category === V.lists.tripPay[0] ? r.amount : 0), t = d > 0 ? 'The company owes ' + rp(d) : d < 0 ? rp(-d) + ' of the advance goes back' : 'Nothing left to settle';
-    return '<h3>Real costs, ' + rp(x.amount) + '</h3>' + table(['Item', 'Category', '#Amount'], x.lines.map(function (l) { return { c: [esc(l.item), esc(l.category), rp(l.amount)] }; }), '') + '<p class="note' + (x.status === 'Returned' ? ' warn' : '') + '"><strong>' + t + '.</strong> ' + (x.status === 'Waiting' ? 'Waiting for finance.' : x.status === 'Settled' ? 'Settled by ' + esc(person(x.by).name) + '.' : 'Sent back by ' + esc(person(x.by).name) + ': ' + esc(x.note)) + ' <a href="' + esc(x.link) + '" target="_blank" rel="noopener noreferrer" style="color:inherit">Receipts</a>' + (x.signed ? '<span class="ink" data-ink="settle"></span>' : '') + '</p>';
+    return '<h3>Real costs, ' + rp(x.amount) + '</h3>' + table(['Item', 'Category', '#Amount'], x.lines.map(function (l) { return { c: [esc(l.item), esc(l.category), rp(l.amount)] }; }), '') + '<p class="note' + (x.status === 'Returned' ? ' warn' : '') + '"><strong>' + t + '.</strong> ' + (x.status === 'Waiting' ? 'Waiting for finance.' : x.status === 'Settled' ? 'Settled by ' + esc(person(x.by).name) + '.' : 'Sent back by ' + esc(person(x.by).name) + ': ' + esc(x.note)) + ''  + (x.file ? docBtn(r.id, 'costs', x.file) : x.link ? ' <a href="' + esc(x.link) + '" target="_blank" rel="noopener noreferrer" style="color:inherit">Receipts</a>' : '') + (x.signed ? '<span class="ink" data-ink="settle"></span>' : '') + '</p>';
   }
   function openMores(r) {
     var names = function (l) { return l.map(function (e) { return esc(person(e).name); }).join(', '); };
@@ -671,10 +798,10 @@
   }
   var A = {
     go: go, tab: function (v) { S.tab = v; render(); }, close: function () { dlg.close(); }, req: openReq,
-    project: function (v) { S.project = v; S.page = 'project'; S.tab = ''; render(); scrollTo(0, 0); },
+    project: function (v) { S.project = v; S.page = pageOf(proj()); S.tab = ''; render(); scrollTo(0, 0); },
     layout: function (v) { S.people = v; document.querySelectorAll('[data-a=layout]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === v); }); $('#plist').innerHTML = plist(); },
     away: function () { toast(LIVE ? 'That link is not set up yet. Ask an admin.' : 'In the live app this opens the Mores App.'); },
-    importPeople: function () { guard(function () { return save('importPeople', {}, 'People added as users. Set their teams and roles next.'); }); },
+    importPeople: function () { guard(function () { return save('importPeople', {}, 'Orang ditambahkan sebagai User. Atur tim dan perannya sekarang.'); }); },
     new: function () {
       if (V.mores) return show('<div class="in"><h2>What do you need?</h2><div class="choice">' + [['lilac', 'cuti', 'Off days', 'Opens the Mores App'], ['mint', 'medical', 'Medical claim', 'Opens the Mores App'], ['peach', 'finance', 'Finance submission', 'Opens the Mores finance app']].map(function (x) { return out(x[1], x[0], esc(x[2]) + '<small>' + x[3] + '</small>'); }).join('') + (V.me.can.addProject ? '<button type="button" class="sky" data-a="editProject">Set up project<small>Team, dates and budget</small></button>' : '') + '</div><div class="row" style="justify-content:flex-end">' + btn('close', 'Cancel') + '</div></div>');
       show('<div class="in"><h2>What do you need?</h2><div class="choice"><button type="button" class="lilac" data-a="leave">Off days<small>Annual, sick or special leave</small></button><button type="button" class="mint" data-a="medical">Medical claim<small>Reimburse a receipt</small></button><button type="button" class="peach" data-a="finance">Fund request or reimbursement<small>Also vendor payments</small></button><button type="button" style="background:#f3dc97" data-a="trip">Business trip<small>Plan it and ask for money</small></button>' + V.me.can.adds.map(function (k) { return '<button type="button" class="sky" data-a="editProject" data-v="kind:' + k + '">' + { project: 'New project<small>Propose work for a client</small>', initiative: 'New initiative<small>Propose Mores Research or Creative work</small>', office: 'Office budget<small>Propose a budget for running the office</small>' }[k] + '</button>'; }).join('') + '</div><div class="row" style="justify-content:flex-end">' + btn('close', 'Cancel') + '</div></div>');
@@ -682,11 +809,13 @@
     approve: function (v) { decide(v, true); }, reject: function (v) { decide(v, false); },
     cancel: function (v) { guard(function () { return save('cancel', { id: v }, 'Request cancelled.'); }, $('form', dlg)); },
     paid: function (v) { guard(function () { return save('markPaid', { id: v }, 'Marked as paid.'); }, dlg.open ? $('form', dlg) : null); },
-    slip: openSlip, run: openRun, openTask: openTask, openMeeting: openMeeting, own: function (v) { S.own = v; render(); },
+    slip: openSlip, run: openRun, openTask: openTask, openMeeting: openMeeting, own: function (v) { S.own = v; render(); }, kind: function (v) { S.kind = v; render(); }, doc: openDoc, docSave: saveDoc,
+    more: function () { show('<div class="in"><h2>More</h2><div class="stackv" style="gap:.25rem">' + menus().slice(5).map(function (m) { return '<button type="button" class="nav" data-a="goMore" data-v="' + m + '">' + icon(m) + lab(m) + '</button>'; }).join('') + (LIVE ? '' : '<button type="button" class="nav" data-a="logout">' + icon('out') + 'Switch person</button>') + '</div><div class="row" style="justify-content:flex-end">' + btn('close', 'Close') + '</div></div>'); }, goMore: function (v) { dlg.close(); go(v); },
     move: function (v) { var a = v.split('|'); guard(function () { return save('moveTask', { id: a[0], status: a[1] }, 'Moved to ' + a[1] + '.'); }); },
     settleYes: function (v) { both('settleTrip', v, true, 'Trip settled.'); }, settleNo: function (v) { both('settleTrip', v, false, 'Sent back to the traveller.'); },
     sendRun: function (v) { both('sendPayroll', v, true, 'Payroll sent for approval.'); }, runYes: function (v) { both('decidePayroll', v, true, 'Payroll approved.'); }, runNo: function (v) { both('decidePayroll', v, false, 'Payroll returned.'); }, payRun: function (v) { both('payPayroll', v, true, 'Payroll paid. Payslips are visible now.'); },
     meetingOff: function (v) { both('cancelMeeting', v, true, 'Meeting cancelled.'); },
+    wall: function (v) { guard(function () { return save('saveRules', { background: { id: v } }, 'Latar belakang diganti untuk semua orang.'); }); },
     pref: function (v) { var p = prefs(), a = v.split(':'); p[a[0]] = a[1]; guard(function () { return save('savePrefs', p); }); },
     addLine: function () { $('#lines').insertAdjacentHTML('beforeend', bline({ category: S.cats[S.cats.length - 1], item: '', amount: '' })); }, delLine: function (v, el) { el.closest('.bl').remove(); total(); },
     csvMe: function () { csv('my-requests-' + V.today + '.csv', [['ID', 'Type', 'Title', 'Start', 'End', 'Days', 'Amount', 'Project', 'Status']].concat(mine().map(function (r) { return [r.id, r.type, r.title, r.start, r.end, r.days, r.amount, r.projectName, r.status]; }))); },
@@ -696,7 +825,7 @@
     wipe: function () { stroke = ''; $('#ink').setAttribute('d', ''); },
     csvAll: function () { if (V.mores) return csv('projects-per-person-' + V.today + '.csv', [['Name', 'Email', 'Team', 'Projects']].concat(V.company.map(function (c) { var u = person(c.id); return [u.name, u.id, teamName(u.team), c.projects]; }))); csv('company-allowances-' + V.today + '.csv', [['Name', 'Email', 'Team', 'Leave quota', 'Leave used', 'Leave waiting', 'Medical quota', 'Medical used', 'Medical waiting', 'Projects']].concat(V.company.map(function (c) { var u = person(c.id); return [u.name, u.id, teamName(u.team), c.leave.quota, c.leave.used, c.leave.held, c.medical.quota, c.medical.used, c.medical.held, c.projects]; }))); },
     enter: function (v) { Mock.user = v; S.page = 'dashboard'; S.tab = S.project = S.q = S.team = S.status = ''; try { sessionStorage.setItem('mores-user', v); sessionStorage.removeItem('mores-page'); } catch (e) {} start(); scrollTo(0, 0); },
-    logout: function () { Mock.user = ''; try { sessionStorage.removeItem('mores-user'); } catch (e) {} login(); scrollTo(0, 0); },
+    logout: function () { if (dlg.open) dlg.close(); Mock.user = ''; try { sessionStorage.removeItem('mores-user'); } catch (e) {} login(); scrollTo(0, 0); },
     reset: function () { Mock.reset(); login(); toast('Demo data is fresh again.'); }
   };
   function both(action, id, yes, done) { var el = $('form', dlg); guard(function () { return save(action, { id: id, approve: yes, note: el.elements.note ? el.elements.note.value : '', sign: stroke }, done); }, el); }
@@ -709,8 +838,8 @@
   });
   document.addEventListener('submit', function (e) {
     e.preventDefault(); var el = e.target, f = el.dataset.f;
-    if (f === 'teams') guard(function () { return save('saveTeams', { teams: [].map.call(el.querySelectorAll('[data-team]'), function (r) { return { id: r.dataset.team, name: $('[data-k=name]', r).value.trim(), levels: $('[data-k=levels]', r).value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), lead: $('[data-k=lead]', r).value, adds: [].map.call(r.querySelectorAll(':checked[type=checkbox]'), function (c) { return c.value; }) }; }).filter(function (t) { return t.name; }) }, 'Teams saved.'); }, el);
-    else if (f === 'rules') guard(function () { var d = {}, x = el.elements; if (x.leaveQuota) { d.leaveQuota = x.leaveQuota.value; d.medicalQuota = digits(x.medicalQuota.value); d.holidays = x.holidays.value.split(/[\s,;]+/).filter(Boolean); } if (x.oneBodUpTo) d.oneBodUpTo = digits(x.oneBodUpTo.value); if (x.emailNotices) d.emailNotices = x.emailNotices.checked; return save('saveRules', d, 'Rules saved.'); }, el);
+    if (f === 'teams') guard(function () { return save('saveTeams', { teams: [].map.call(el.querySelectorAll('[data-team]'), function (r) { return { id: r.dataset.team, name: $('[data-k=name]', r).value.trim(), levels: $('[data-k=levels]', r).value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), lead: $('[data-k=lead]', r).value, adds: [].map.call(r.querySelectorAll(':checked[type=checkbox]'), function (c) { return c.value; }) }; }).filter(function (t) { return t.name; }) }, 'Tim tersimpan.'); }, el);
+    else if (f === 'rules') guard(function () { var d = {}, x = el.elements; if (x.leaveQuota) { d.leaveQuota = x.leaveQuota.value; d.medicalQuota = digits(x.medicalQuota.value); d.holidays = x.holidays.value.split(/[\s,;]+/).filter(Boolean); } if (x.oneBodUpTo) d.oneBodUpTo = digits(x.oneBodUpTo.value); if (x.emailNotices) d.emailNotices = x.emailNotices.checked; return save('saveRules', d, 'Aturan tersimpan.'); }, el);
     else if (dlg.onsave) guard(function () { return dlg.onsave(el); }, el);
   });
   document.addEventListener('input', function (e) {
@@ -718,7 +847,12 @@
     if (t.id === 'd-team' && $('#d-level')) $('#d-level').innerHTML = opt(levelOpts(t.value), '');
     if (t.id === 'xl' && t.files[0]) { var box = $('.err', dlg); box.textContent = ''; return readBudget(t.files[0]).then(function (l) { $('#lines').innerHTML = l.map(bline).join(''); total(); toast(plural(l.length, 'line') + ' read from Excel. Check them, then send.'); }).catch(function (x) { box.textContent = x.message; }).then(function () { t.value = ''; }); }
     if ('money' in t.dataset && t.closest('.bl')) { delete t.closest('.bl').dataset.detail; t.closest('.bl').removeAttribute('title'); }
+    if (t.id === 'd-projectId' && $('#d-budgetLine')) $('#d-budgetLine').innerHTML = itemOpts(t.value);
+    if (t.id === 'd-projectId' || t.id === 'd-budgetLine') room();
+    if (t.type === 'file' && t.closest('.drop') && t.id !== 'wallfile') { $('[data-name]', t.closest('.drop')).textContent = t.files[0] ? t.files[0].name : 'Choose a file'; t.closest('.drop').classList.toggle('has', !!t.files[0]); }
     if ('money' in t.dataset) { var n = digits(t.value).slice(0, 13); t.value = n ? money(n) : ''; total(); }
+    if (t.id === 'p-q') S.pq = t.value; if (t.id === 'p-t') S.pt = t.value; if (/^p-/.test(t.id)) $('#rlist').innerHTML = roleList();
+    if (t.id === 'wallfile' && t.files[0]) return guard(function () { return takeFile(t, 1920).then(function (f) { return save('saveRules', { background: { id: 'custom', file: f } }, 'Gambar dipasang untuk semua orang.'); }); }, t.closest('.panel'));
     if (t.id === 'f-q') S.q = t.value; if (t.id === 'f-team') S.team = t.value; if (t.id === 'f-status') S.status = t.value;
     if (t.id === 't-q') S.tq = t.value; if (t.id === 't-type') S.ttype = t.value; if (t.id === 't-stat') S.tstat = t.value;
     if (/^t-/.test(t.id)) $('#tlist').innerHTML = txTable();
@@ -743,7 +877,7 @@
   }
   if (LIVE) return start();
   // The hosting page may switch the theme from outside. The app's own setting wins.
-  new MutationObserver(function () { var r = document.documentElement, t = V ? prefs().theme : 'dark'; if (r.dataset.theme !== t) r.dataset.theme = t; }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  new MutationObserver(function () { var r = document.documentElement, t = V ? prefs().theme : 'light'; if (r.dataset.theme !== t) r.dataset.theme = t; }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   var hot = window.claude && claude.hot;
   if (hot && hot.snapshot) hot.snapshot(function () { return { user: Mock.user, at: [S.page, S.tab, S.project], form: dlg.open ? S.form : null, typed: fields().map(function (e) { return e.type === 'checkbox' ? e.checked : e.type === 'file' ? '' : e.value; }) }; });
   if (hot && hot.ready) hot.ready(function (d) { demo(d && d.typed ? d : null); }); else demo(hot && hot.data && hot.data.typed ? hot.data : null);

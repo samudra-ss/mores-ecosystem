@@ -16,6 +16,7 @@ function setup() {
   var admin = Core.firstAdmin(email, email.split('@')[0], clock_().today);
   saveRows_(ss, { users: { ids: [], rows: [admin] } }, [['users', admin]]);
   props.setProperty('DB_ID', ss.getId());
+  props.setProperty('FILES_ID', DriveApp.createFolder('Mores_Files_Ecosystem').getId());
   console.log('Ready. Database: ' + ss.getUrl());
 }
 
@@ -60,13 +61,13 @@ function api(action, payload) {
   var id = PropertiesService.getScriptProperties().getProperty('DB_ID');
   if (!id) return { ok: false, message: 'The app is not set up yet. Run setup() once in the script editor.' };
 
-  var reading = action === 'view' || action === 'signatures', lock = LockService.getScriptLock();
+  var reading = ['view', 'signatures', 'file', 'wallpaper'].indexOf(action) >= 0, lock = LockService.getScriptLock();
   if (!reading && !lock.tryLock(20000)) return { ok: false, message: 'Someone else is saving right now. Try again in a moment.' };
   var result, db, request;
   try {
     var ss = SpreadsheetApp.openById(id), store = load_(ss);
     db = store.db;
-    db.mores = mores_();
+    db.mores = mores_(); db.store = store_; db.fetch = fetch_;
     result = Core.handle(db, email, action, payload, clock_());
     if (result.ok && db.dirty.length) { saveRows_(ss, store.index, db.dirty); SpreadsheetApp.flush(); }
   } finally {
@@ -99,6 +100,23 @@ function mores_() {
   } catch (e) { console.error('Mores link: ' + e.message); out = { problem: e.message }; }
   out.links = { app: p.MORES_APP_URL || '', finance: p.MORES_FINANCE_URL || '' };
   return out;
+}
+
+/** Uploaded documents live in one private Drive folder of the account that runs this app. People read them only through api('file'). */
+function store_(file) {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('FILES_ID'), folder;
+  if (id) folder = DriveApp.getFolderById(id);
+  else { folder = DriveApp.createFolder('Mores_Files_Ecosystem'); props.setProperty('FILES_ID', folder.getId()); }
+  return folder.createFile(Utilities.newBlob(Utilities.base64Decode(file.data), file.type, file.name)).getId();
+}
+function fetch_(id) { return Utilities.base64Encode(DriveApp.getFileById(id).getBlob().getBytes()); }
+
+/** Run once from the editor after pasting a newer version over an installed one: asks for new permissions and adds new columns. Keeps all data. */
+function upgrade() {
+  if (Session.getActiveUser().getEmail().toLowerCase() !== Session.getEffectiveUser().getEmail().toLowerCase()) throw new Error('Run this from the script editor.');
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('DB_ID'));
+  Object.keys(Core.SCHEMA).forEach(function (name) { addTable_(name, ss.getSheetByName(name) || ss.insertSheet(name)); });
+  console.log('Up to date. Files are kept by ' + DriveApp.getRootFolder().getOwner().getEmail());
 }
 
 function clock_() {

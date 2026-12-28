@@ -23,11 +23,13 @@ See [docs/DEPLOY.md](docs/DEPLOY.md) to install it, and [docs/SWITCH.md](docs/SW
 | Menu | What is in it |
 |---|---|
 | Dashboard | One board per job: BOD, all transactions (admin), Finance, HR, Projects, What you run, and My dashboard for everyone |
-| Human Resource | Off days, medical reimbursement, business trips, payslips, assets, people, approvals |
-| The Financier | Submissions, approvals, payments, trip settlement, payroll |
-| The Project | Client projects, Research and Creative initiatives, office budgets, tasks and agenda. Budgets can be filled from an Excel template |
+| Approvals | Everything that waits for a signature, for people who sign. Money shows what its budget item has left before and after |
+| Human Resource | Off days, medical reimbursement, business trips, payslips, assets, people |
+| The Financier | Submissions, payments, trip settlement, payroll |
+| The Project | Client projects, office budgets, tasks and agenda. Budgets can be filled from an Excel template |
+| The Initiative | Only for the Research and Creative teams, and those who sign or review. Budget per item |
 | The Report | Own allowances and requests, budget used and remaining per project, all transactions for admin and BOD, company report |
-| Settings | Theme, font size, people, levels and roles, teams, rules, activity log |
+| Pengaturan | In Indonesian. Theme and font size for everyone. People, roles, teams, levels and the background for a settings admin only. Rules and activity log by role |
 
 ## Roles
 
@@ -58,6 +60,9 @@ People also have a team and a level in it. Members of the board carry a BOD mark
 - A settings admin can review every request but signs only with the matching role. Health details and salaries stay closed to them.
 - Payroll: a payroll admin prepares it, and a different person with the payroll role approves it. Nobody else sees salaries, not even a finance or settings admin. A settings admin can hand out the payroll role, and that is recorded in the activity log.
 - Only a finance admin can mark something paid.
+- A fund request or reimbursement names a project, initiative or office budget and one item of it. It is refused when the item has less left. A waiting request already holds its amount, and a rejected one gives it back. Anyone may use an office budget.
+- A person who files sees the balance only if they may open that budget. Whoever signs always sees it.
+- One document per request: PDF, JPG, PNG, Excel or Word, up to 5 MB, checked by its content. It is stored in a private Drive folder and opened only through the app.
 
 ## Code
 
